@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>IEToolkit.Core</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Description>Classic industrial engineering methods (scheduling, line balancing, inventory, forecasting) as a clean C# library.</Description>
+  </PropertyGroup>
+
+</Project>
