@@ -1,0 +1,24 @@
+@page "/scheduling"
+
+<PageTitle>Scheduling · IE Toolkit</PageTitle>
+
+<h1>Scheduling</h1>
+<p class="lead">Sequence jobs on a single machine or through a flow shop, then compare the rules side by side.</p>
+
+<div class="tabs" role="tablist">
+    <button role="tab" class="@(flowShop ? "tab" : "tab active")" @onclick="() => flowShop = false">Single machine</button>
+    <button role="tab" class="@(flowShop ? "tab active" : "tab")" @onclick="() => flowShop = true">Flow shop</button>
+</div>
+
+@if (flowShop)
+{
+    <FlowShopPanel />
+}
+else
+{
+    <SingleMachinePanel />
+}
+
+@code {
+    private bool flowShop;
+}

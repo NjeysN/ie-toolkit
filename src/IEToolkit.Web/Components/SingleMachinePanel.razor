@@ -1,0 +1,169 @@
+<div class="grid">
+    <section class="panel">
+        <h2>Jobs</h2>
+        <table class="input-table">
+            <thead>
+                <tr><th>Job</th><th>Time</th><th>Due</th><th>Weight</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr>
+                        <td><input @bind="row.Id" @bind:after="Recalculate" aria-label="Job id" /></td>
+                        <td><input type="number" min="0" step="any" @bind="row.Time" @bind:after="Recalculate" aria-label="Processing time" /></td>
+                        <td><input type="number" min="0" step="any" @bind="row.Due" @bind:after="Recalculate" aria-label="Due date" /></td>
+                        <td><input type="number" min="0" step="any" @bind="row.Weight" @bind:after="Recalculate" aria-label="Weight" /></td>
+                        <td><button class="icon" title="Remove job" @onclick="() => Remove(row)">×</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="row-actions">
+            <button class="btn" @onclick="Add">Add job</button>
+            <button class="btn ghost" @onclick="LoadExample">Load example</button>
+        </div>
+
+        <label class="field">
+            Rule
+            <select @bind="rule" @bind:after="Recalculate">
+                @foreach (var r in Enum.GetValues<SingleMachineRule>())
+                {
+                    <option value="@r">@RuleInfo.Name(r)</option>
+                }
+            </select>
+        </label>
+        <p class="hint">@RuleInfo.Explain(rule)</p>
+    </section>
+
+    <section class="panel">
+        @if (error is not null)
+        {
+            <p class="error">@error</p>
+        }
+        else if (result is not null)
+        {
+            <h2>Result</h2>
+            <p class="sequence">@result.SequenceText</p>
+            <div class="metrics">
+                <Metric Label="Makespan" Value="@result.Makespan" />
+                <Metric Label="Mean flow time" Value="@result.MeanFlowTime" />
+                <Metric Label="Mean tardiness" Value="@result.MeanTardiness" />
+                <Metric Label="Max lateness" Value="@result.MaxLateness" />
+                <Metric Label="Late jobs" Value="@result.LateJobCount" />
+                <Metric Label="Avg. jobs in system" Value="@result.AverageJobsInSystem" />
+            </div>
+            <GanttChart Bars="@Bars(result)" />
+            <p class="hint">Late jobs have a red outline. Hover over a block to see its start and end.</p>
+        }
+    </section>
+</div>
+
+@if (error is null && comparison.Count > 0)
+{
+    <section class="panel">
+        <h2>Compare all rules</h2>
+        <p class="hint">The best value in each column is highlighted. No single rule wins everything: pick the one that matches your goal.</p>
+        <div class="table-wrap">
+            <table class="compare">
+                <thead>
+                    <tr>
+                        <th>Rule</th><th>Sequence</th><th>Mean flow</th><th>Weighted flow</th>
+                        <th>Total tardiness</th><th>Max lateness</th><th>Late jobs</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in comparison)
+                    {
+                        <tr class="@(c.Rule == rule ? "selected" : "")">
+                            <td>@RuleInfo.ShortName(c.Rule)</td>
+                            <td class="seq">@c.SequenceText</td>
+                            <td class="@Best(c.MeanFlowTime, x => x.MeanFlowTime)">@RuleInfo.Format(c.MeanFlowTime)</td>
+                            <td class="@Best(c.TotalWeightedFlowTime, x => x.TotalWeightedFlowTime)">@RuleInfo.Format(c.TotalWeightedFlowTime)</td>
+                            <td class="@Best(c.TotalTardiness, x => x.TotalTardiness)">@RuleInfo.Format(c.TotalTardiness)</td>
+                            <td class="@Best(c.MaxLateness, x => x.MaxLateness)">@RuleInfo.Format(c.MaxLateness)</td>
+                            <td class="@Best(c.LateJobCount, x => x.LateJobCount)">@c.LateJobCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private sealed class JobRow
+    {
+        public string Id { get; set; } = "";
+        public double Time { get; set; }
+        public double Due { get; set; }
+        public double Weight { get; set; } = 1;
+    }
+
+    private List<JobRow> rows = Example();
+    private SingleMachineRule rule = SingleMachineRule.EDD;
+    private ScheduleResult? result;
+    private List<ScheduleResult> comparison = [];
+    private string? error;
+
+    protected override void OnInitialized() => Recalculate();
+
+    private static List<JobRow> Example() =>
+    [
+        new() { Id = "A", Time = 6, Due = 8 },
+        new() { Id = "B", Time = 2, Due = 6 },
+        new() { Id = "C", Time = 8, Due = 18 },
+        new() { Id = "D", Time = 3, Due = 15 },
+        new() { Id = "E", Time = 9, Due = 23 },
+    ];
+
+    private void Recalculate()
+    {
+        try
+        {
+            if (rows.Select(r => r.Id.Trim()).Distinct().Count() != rows.Count)
+                throw new ArgumentException("Job ids must be unique.");
+
+            var jobs = rows.Select(r => new Job(r.Id.Trim(), r.Time, r.Due, r.Weight)).ToList();
+            result = SingleMachine.Schedule(jobs, rule);
+            comparison = Enum.GetValues<SingleMachineRule>().Select(r => SingleMachine.Schedule(jobs, r)).ToList();
+            error = null;
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+            result = null;
+            comparison = [];
+        }
+    }
+
+    private void Add()
+    {
+        rows.Add(new JobRow { Id = NextId(), Time = 1, Due = 10 });
+        Recalculate();
+    }
+
+    private void Remove(JobRow row)
+    {
+        rows.Remove(row);
+        Recalculate();
+    }
+
+    private void LoadExample()
+    {
+        rows = Example();
+        Recalculate();
+    }
+
+    private string NextId()
+    {
+        for (char c = 'A'; c <= 'Z'; c++)
+            if (!rows.Any(r => r.Id == c.ToString())) return c.ToString();
+        return $"J{rows.Count + 1}";
+    }
+
+    private string Best(double value, Func<ScheduleResult, double> metric) =>
+        Math.Abs(value - comparison.Min(metric)) < 1e-9 ? "best" : "";
+
+    private static List<GanttBar> Bars(ScheduleResult r) =>
+        r.Sequence.Select(j => new GanttBar("Machine", j.Job.Id, j.Start, j.Completion, j.IsLate)).ToList();
+}

@@ -1,0 +1,158 @@
+<div class="grid">
+    <section class="panel">
+        <h2>Jobs</h2>
+        <label class="field inline">
+            Machines
+            <select @bind="machines" @bind:after="ResizeMachines">
+                @for (int m = 2; m <= 6; m++)
+                {
+                    <option value="@m">@m</option>
+                }
+            </select>
+        </label>
+
+        <div class="table-wrap">
+            <table class="input-table">
+                <thead>
+                    <tr>
+                        <th>Job</th>
+                        @for (int m = 1; m <= machines; m++)
+                        {
+                            <th>M@(m)</th>
+                        }
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td><input @bind="row.Id" @bind:after="Recalculate" aria-label="Job id" /></td>
+                            @for (int m = 0; m < machines; m++)
+                            {
+                                var idx = m;
+                                <td><input type="number" min="0" step="any" @bind="row.Times[idx]" @bind:after="Recalculate" aria-label="@($"Time on machine {idx + 1}")" /></td>
+                            }
+                            <td><button class="icon" title="Remove job" @onclick="() => Remove(row)">×</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="row-actions">
+            <button class="btn" @onclick="Add">Add job</button>
+            <button class="btn ghost" @onclick="LoadExample">Load example</button>
+        </div>
+        <p class="hint">
+            @if (machines == 2)
+            {
+                <text>Johnson's rule: jobs faster on M1 go first (shortest M1 time first); the rest go last (longest M2 time first). It always gives the minimum makespan for 2 machines.</text>
+            }
+            else
+            {
+                <text>CDS heuristic: turns the problem into @(machines - 1) two-machine problems, solves each with Johnson's rule, and keeps the best sequence. Fast and usually near-optimal.</text>
+            }
+        </p>
+    </section>
+
+    <section class="panel">
+        @if (error is not null)
+        {
+            <p class="error">@error</p>
+        }
+        else if (result is not null && baseline is not null)
+        {
+            <h2>Result</h2>
+            <p class="sequence">@result.SequenceText</p>
+            <p class="hint">@result.Method</p>
+            <div class="metrics">
+                <Metric Label="Makespan" Value="@result.Makespan" />
+                <Metric Label="Makespan in input order" Value="@baseline.Makespan" />
+                <Metric Label="Time saved" Value="@(baseline.Makespan - result.Makespan)" />
+            </div>
+            <GanttChart Bars="@Bars(result)" />
+            <p class="hint">
+                Idle time per machine:
+                @string.Join(", ", Enumerable.Range(1, result.MachineCount).Select(m => $"M{m} {RuleInfo.Format(result.IdleTime(m))}"))
+            </p>
+        }
+    </section>
+</div>
+
+@code {
+    private sealed class JobRow
+    {
+        public string Id { get; set; } = "";
+        public List<double> Times { get; set; } = [];
+    }
+
+    private int machines = 2;
+    private List<JobRow> rows = Example();
+    private FlowShopResult? result;
+    private FlowShopResult? baseline;
+    private string? error;
+
+    protected override void OnInitialized() => Recalculate();
+
+    private static List<JobRow> Example() =>
+    [
+        new() { Id = "A", Times = [5, 2] },
+        new() { Id = "B", Times = [3, 6] },
+        new() { Id = "C", Times = [8, 4] },
+        new() { Id = "D", Times = [10, 7] },
+        new() { Id = "E", Times = [7, 12] },
+    ];
+
+    private void Recalculate()
+    {
+        try
+        {
+            if (rows.Select(r => r.Id.Trim()).Distinct().Count() != rows.Count)
+                throw new ArgumentException("Job ids must be unique.");
+
+            var jobs = rows.Select(r => new FlowShopJob(r.Id.Trim(), r.Times.ToList())).ToList();
+            result = machines == 2 ? FlowShop.Johnson(jobs) : FlowShop.Cds(jobs);
+            baseline = FlowShop.Evaluate(jobs);
+            error = null;
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+            result = baseline = null;
+        }
+    }
+
+    private void ResizeMachines()
+    {
+        foreach (var row in rows)
+        {
+            while (row.Times.Count < machines) row.Times.Add(1);
+            if (row.Times.Count > machines) row.Times.RemoveRange(machines, row.Times.Count - machines);
+        }
+        Recalculate();
+    }
+
+    private void Add()
+    {
+        var id = Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).FirstOrDefault(c => rows.All(r => r.Id != c))
+                 ?? $"J{rows.Count + 1}";
+        rows.Add(new JobRow { Id = id, Times = Enumerable.Repeat(1.0, machines).ToList() });
+        Recalculate();
+    }
+
+    private void Remove(JobRow row)
+    {
+        rows.Remove(row);
+        Recalculate();
+    }
+
+    private void LoadExample()
+    {
+        machines = 2;
+        rows = Example();
+        Recalculate();
+    }
+
+    private static List<GanttBar> Bars(FlowShopResult r) =>
+        r.Operations.Select(o => new GanttBar($"M{o.Machine}", o.JobId, o.Start, o.End)).ToList();
+}

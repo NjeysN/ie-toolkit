@@ -1,0 +1,9 @@
+<div class="metric">
+    <span class="metric-label">@Label</span>
+    <span class="metric-value">@RuleInfo.Format(Value)</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public double Value { get; set; }
+}
