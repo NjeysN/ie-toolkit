@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore IEToolkit.slnx
+      - name: Build
+        run: dotnet build IEToolkit.slnx -c Release --no-restore
+      - name: Test
+        run: dotnet test IEToolkit.slnx -c Release --no-build --logger "console;verbosity=normal"
+      - name: Publish web app
+        run: dotnet publish src/IEToolkit.Web -c Release -o publish
+      - name: Prepare for GitHub Pages
+        run: |
+          cd publish/wwwroot
+          REPO="${GITHUB_REPOSITORY#*/}"
+          sed -i "s|<base href=\"/\" />|<base href=\"/$REPO/\" />|" index.html
+          cp index.html 404.html
+          touch .nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
