@@ -8,11 +8,9 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,17 +36,58 @@ jobs:
           sed -i "s|<base href=\"/\" />|<base href=\"/$REPO/\" />|" index.html
           cp index.html 404.html
           touch .nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: site
           path: publish/wwwroot
+          include-hidden-files: true
+
+  # Mutation testing: Stryker makes hundreds of small changes to the library (for example < becomes <=)
+  # and checks that at least one test fails for each. The share of changes caught is the mutation score.
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Stryker.NET
+        run: dotnet tool install --global dotnet-stryker
+      - name: Run mutation tests
+        working-directory: tests/IEToolkit.Tests
+        run: dotnet stryker --project IEToolkit.Core.csproj --reporter html --reporter json --reporter progress
+      - name: Summarize score
+        run: |
+          mkdir -p mutation-out/mutation
+          REPORT_DIR=$(dirname "$(find tests/IEToolkit.Tests/StrykerOutput -name mutation-report.json | head -1)")
+          cp "$REPORT_DIR/mutation-report.html" mutation-out/mutation/index.html
+          python3 .github/scripts/mutation_summary.py "$REPORT_DIR/mutation-report.json" mutation-out/mutation.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation
+          path: mutation-out
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build-and-test
+    needs: [build-and-test, mutation]
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - uses: actions/download-artifact@v4
+        with:
+          name: mutation
+          path: site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4
