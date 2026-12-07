@@ -8,23 +8,28 @@ Each module ships complete (algorithms, tests, web page) before the next one sta
 - [x] Gantt chart and rule comparison table
 - [x] CI and automatic deploy to GitHub Pages
 
-## v0.2: Line balancing
-- [ ] Cycle time from demand and available time
-- [ ] Largest Candidate Rule, Ranked Positional Weight
-- [ ] Efficiency, balance delay, smoothness index
-- [ ] Precedence diagram and station chart
+## v0.2: Line balancing ✅
+- [x] Cycle time from demand and available time
+- [x] Largest Candidate Rule, Ranked Positional Weight
+- [x] Efficiency, balance delay, smoothness index
+- [x] Station chart
 
-## v0.3: Inventory
-- [ ] EOQ, EPQ, EOQ with quantity discounts
-- [ ] Reorder point with safety stock (service level)
-- [ ] Newsvendor model
-- [ ] Total cost curve chart
+## v0.3: Inventory ✅
+- [x] EOQ, EPQ, EOQ with quantity discounts
+- [x] Reorder point with safety stock (service level)
+- [x] Newsvendor model
+- [x] Total cost curve chart
 
-## v0.4: Forecasting
-- [ ] Moving average, weighted moving average
-- [ ] Simple exponential smoothing, Holt's method
-- [ ] MAD, MSE, MAPE, tracking signal
-- [ ] Actual vs. forecast chart
+## v0.4: Forecasting ✅
+- [x] Moving average, weighted moving average
+- [x] Linear trend (regression)
+- [x] Simple exponential smoothing, Holt's method
+- [x] MAD, MSE, MAPE, tracking signal
+- [x] Actual vs. forecast chart
+
+## v1.0: Polish ✅
+- [x] Light, dim and dark themes, remembered between visits
+- [x] Comparison tables and charts on every page
 
 ## Later
 - [ ] Assignment problem (Hungarian method)

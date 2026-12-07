@@ -14,21 +14,18 @@ Operations courses teach scheduling, line balancing, inventory and forecasting m
 
 ## Features
 
-### Scheduling (available)
+| Module | Methods |
+|---|---|
+| **Scheduling** | Single machine: FCFS, SPT, LPT, EDD, WSPT, Moore–Hodgson. Flow shop: Johnson's rule (2 machines, optimal), CDS heuristic (m machines) |
+| **Line balancing** | Cycle time from demand, Largest Candidate Rule, Ranked Positional Weight, most following tasks. Efficiency, balance delay, smoothness index |
+| **Inventory** | EOQ, EPQ, all-units quantity discounts, reorder point with safety stock (service level), newsvendor |
+| **Forecasting** | Moving average, weighted moving average, exponential smoothing, Holt's method, linear trend. MAD, MSE, MAPE, bias, tracking signal |
 
-| Problem | Methods | Optimizes |
-|---|---|---|
-| Single machine | FCFS, SPT, LPT, EDD, WSPT, Moore–Hodgson | Mean flow time, max lateness, weighted flow time, number of late jobs |
-| 2-machine flow shop | Johnson's rule | Makespan (optimal) |
-| m-machine flow shop | Campbell–Dudek–Smith (CDS) heuristic | Makespan |
-
-- Gantt chart for every result, with late jobs highlighted
-- A comparison table that runs every rule on the same jobs and highlights the best value for each measure
-- Metrics: makespan, mean flow time, tardiness, lateness, late jobs, average jobs in system, idle time per machine
-
-### Planned
-
-Line balancing, inventory models and forecasting. See [ROADMAP.md](ROADMAP.md).
+Every module has:
+- A chart: Gantt charts for schedules and stations, cost curves for EOQ, actual vs. forecast lines
+- A comparison table that runs every method on the same data and highlights the best result
+- Short explanations of what each method does and when to use it
+- Light, dim and dark themes (the choice is remembered)
 
 ## Using the library
 
@@ -57,7 +54,7 @@ Console.WriteLine(flow.Makespan);         // 11
 ## Project structure
 
 ```
-src/IEToolkit.Core     Algorithms only: no UI, no dependencies
+src/IEToolkit.Core     Algorithms only: Scheduling, LineBalancing, Inventory, Forecasting (no dependencies)
 src/IEToolkit.Web      Blazor WebAssembly app that uses Core
 tests/IEToolkit.Tests  xUnit tests checked against hand-solved examples
 .github/workflows      Build, test and deploy to GitHub Pages on every push
@@ -67,7 +64,10 @@ The algorithms are kept separate from the UI, so the same library can be used fr
 
 ## Testing
 
-Every algorithm is tested against hand-solved examples. Johnson's rule is also checked against every possible sequence (brute force) to confirm it's optimal.
+40 tests check every algorithm against hand-solved, textbook-style examples. Some go further:
+- Johnson's rule is compared with every possible job order (brute force) to confirm it's optimal
+- Every line balance is checked for cycle time and precedence violations
+- The inverse normal function is checked against z-table values
 
 ```bash
 dotnet test
