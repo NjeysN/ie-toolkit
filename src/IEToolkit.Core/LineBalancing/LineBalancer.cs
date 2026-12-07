@@ -29,8 +29,11 @@ public sealed record Station(int Number, IReadOnlyList<WorkTask> Tasks, double C
 }
 
 /// <summary>A line balance and its performance measures.</summary>
-public sealed record BalanceResult(BalancingRule Rule, double CycleTime, IReadOnlyList<Station> Stations)
+/// <param name="Rule">The heuristic used, or null for the exact optimum.</param>
+public sealed record BalanceResult(BalancingRule? Rule, double CycleTime, IReadOnlyList<Station> Stations)
 {
+    public bool IsOptimal => Rule is null;
+
     public double TotalWorkContent => Stations.Sum(s => s.Time);
     public int StationCount => Stations.Count;
 
@@ -107,6 +110,69 @@ public static class LineBalancer
         }
 
         return new BalanceResult(rule, cycleTime, stations);
+    }
+
+    /// <summary>Largest number of tasks <see cref="BalanceOptimal"/> accepts.</summary>
+    public const int MaxExactTasks = 20;
+
+    /// <summary>
+    /// The true minimum number of stations, by dynamic programming over every set of tasks that can be
+    /// finished first (sets closed under precedence). For each set only the best way to reach it is kept:
+    /// fewest stations, then the least time in the open station. A state that is no worse on both counts
+    /// can always finish at least as well, so nothing better is thrown away and the result is optimal.
+    /// </summary>
+    public static BalanceResult BalanceOptimal(IEnumerable<WorkTask> tasks, double cycleTime)
+    {
+        var list = tasks.ToList();
+        Validate(list, cycleTime);
+        int n = list.Count;
+        if (n > MaxExactTasks)
+            throw new ArgumentException($"The exact solver handles up to {MaxExactTasks} tasks. Use a heuristic for larger lines.");
+        if (n == 0) return new BalanceResult(null, cycleTime, []);
+
+        var index = list.Select((t, i) => (t.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var needs = list.Select(t => t.Predecessors.Aggregate(0, (mask, p) => mask | 1 << index[p])).ToArray();
+
+        var best = new Dictionary<int, State> { [0] = new State(1, 0, -1, -1) };
+        var layer = new List<int> { 0 };
+        for (int size = 0; size < n; size++)
+        {
+            var next = new HashSet<int>();
+            foreach (int mask in layer)
+            {
+                var from = best[mask];
+                for (int i = 0; i < n; i++)
+                {
+                    if ((mask & 1 << i) != 0 || (needs[i] & ~mask) != 0) continue;
+                    double time = list[i].Time;
+                    var candidate = from.Load + time <= cycleTime + 1e-9
+                        ? new State(from.Stations, from.Load + time, mask, i)
+                        : new State(from.Stations + 1, time, mask, i);
+                    int added = mask | 1 << i;
+                    if (!best.TryGetValue(added, out var current) || candidate.IsBetterThan(current))
+                        best[added] = candidate;
+                    next.Add(added);
+                }
+            }
+            layer = [.. next];
+        }
+
+        // Walk back from the full set to recover which station each task went to.
+        var placed = new List<(int Task, int Station)>();
+        for (int mask = (1 << n) - 1; mask != 0; mask = best[mask].Parent)
+            placed.Add((best[mask].Task, best[mask].Stations));
+        placed.Reverse();
+
+        var stations = placed.GroupBy(p => p.Station).OrderBy(g => g.Key)
+            .Select(g => new Station(g.Key, g.Select(p => list[p.Task]).ToList(), cycleTime))
+            .ToList();
+        return new BalanceResult(null, cycleTime, stations);
+    }
+
+    private readonly record struct State(int Stations, double Load, int Parent, int Task)
+    {
+        public bool IsBetterThan(State other) =>
+            Stations < other.Stations || (Stations == other.Stations && Load < other.Load - 1e-12);
     }
 
     /// <summary>Positional weight of each task: own time plus the time of every task that follows it.</summary>

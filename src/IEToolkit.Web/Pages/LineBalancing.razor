@@ -22,7 +22,8 @@
     </ul>
     <h3>Why heuristics?</h3>
     <p>
-        Finding the true minimum number of stations is very hard for large problems, so practice uses rules of thumb.
+        Finding the true minimum number of stations is very hard for large problems (it's NP-hard), so practice uses rules of thumb.
+        For small problems, up to @ExactLimit tasks, this page also computes the exact optimum so you can see how close each rule gets.
         Each rule ranks the tasks, then fills one station at a time with the highest-ranked task that fits and whose predecessors are done.
         Different rankings can give different results, which is why the tool compares all of them.
     </p>
@@ -135,6 +136,19 @@
     <section class="panel">
         <h2>Compare all rules</h2>
         <p class="hint">Heuristics don't always find the fewest stations, so it's worth trying each one.</p>
+        @if (optimal is not null)
+        {
+            <p class="@(comparison.Min(x => x.StationCount) == optimal.StationCount ? "hint" : "warning")">
+                Exact optimum: <strong>@optimal.StationCount stations</strong>.
+                @(comparison.Min(x => x.StationCount) == optimal.StationCount
+                    ? "At least one rule found it."
+                    : $"No rule found it: the best rule needs {comparison.Min(x => x.StationCount)}.")
+            </p>
+        }
+        else if (rows.Count > ExactLimit)
+        {
+            <p class="hint">The exact optimum is computed for up to @ExactLimit tasks.</p>
+        }
         <div class="table-wrap">
             <table class="compare">
                 <thead><tr><th>Rule</th><th>Stations</th><th>Efficiency</th><th>Smoothness</th><th>Layout</th></tr></thead>
@@ -142,8 +156,8 @@
                     @foreach (var c in comparison)
                     {
                         <tr class="@(c.Rule == rule ? "selected" : "")">
-                            <td>@Name(c.Rule)</td>
-                            <td class="@(c.StationCount == comparison.Min(x => x.StationCount) ? "best" : "")">@c.StationCount</td>
+                            <td>@Name(c.Rule!.Value)</td>
+                            <td class="@(optimal is not null && c.StationCount == optimal.StationCount ? "best" : "")">@c.StationCount</td>
                             <td>@RuleInfo.Format(c.Efficiency * 100)%</td>
                             <td class="@(Math.Abs(c.SmoothnessIndex - comparison.Min(x => x.SmoothnessIndex)) < 1e-9 ? "best" : "")">@RuleInfo.Format(c.SmoothnessIndex)</td>
                             <td class="seq">@string.Join(" | ", c.Stations.Select(s => string.Join(" ", s.Tasks.Select(t => t.Id))))</td>
@@ -169,6 +183,8 @@
     private BalancingRule rule = BalancingRule.RankedPositionalWeight;
     private BalanceResult? result;
     private List<BalanceResult> comparison = [];
+    private BalanceResult? optimal;
+    private const int ExactLimit = 16;   // keeps the browser responsive; the library accepts up to 20
     private string? error;
 
     protected override void OnInitialized() => Recalculate();
@@ -193,6 +209,7 @@
             var tasks = rows.Select(r => new WorkTask(r.Id.Trim(), r.Time, InputParsing.Ids(r.Predecessors))).ToList();
             result = LineBalancer.Balance(tasks, c, rule);
             comparison = Enum.GetValues<BalancingRule>().Select(x => LineBalancer.Balance(tasks, c, x)).ToList();
+            optimal = tasks.Count <= ExactLimit ? LineBalancer.BalanceOptimal(tasks, c) : null;
             error = null;
         }
         catch (ArgumentException ex)
@@ -200,6 +217,7 @@
             error = ex.Message;
             result = null;
             comparison = [];
+            optimal = null;
         }
     }
 
