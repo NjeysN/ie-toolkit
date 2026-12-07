@@ -4,7 +4,7 @@ using IEToolkit.Core.LineBalancing;
 using IEToolkit.Core.Scheduling;
 using IEToolkit.Core.Statistics;
 
-namespace IEToolkit.Web.Verification;
+namespace IEToolkit.Verification;
 
 /// <summary>A known answer the library must reproduce.</summary>
 /// <param name="Module">Scheduling, Line balancing, ...</param>
@@ -22,7 +22,8 @@ public sealed record CheckResult(Check Check, double? Actual, string? Error)
 }
 
 /// <summary>
-/// The same hand-solved examples as the xUnit test project, run live in the browser.
+/// The single list of known answers. The xUnit project runs every entry as a test, and the website's
+/// Verification page runs the same entries live, so the two can never disagree.
 /// </summary>
 public static class KnownAnswers
 {

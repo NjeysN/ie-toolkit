@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>IEToolkit.Verification</RootNamespace>
+    <Description>Known answers and brute-force checks, shared by the test project and the website's Verification page so both check the same thing.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IEToolkit.Core\IEToolkit.Core.csproj" />
+  </ItemGroup>
+
+</Project>

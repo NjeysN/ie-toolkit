@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/IEToolkit.Core/IEToolkit.Core.csproj" />
+    <Project Path="src/IEToolkit.Verification/IEToolkit.Verification.csproj" />
     <Project Path="src/IEToolkit.Web/IEToolkit.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
