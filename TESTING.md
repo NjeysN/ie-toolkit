@@ -1,12 +1,14 @@
 # How IE Toolkit is tested
 
-A tool that gives wrong answers is worse than no tool. Every method is checked in four ways, and all checks run automatically on every push through [GitHub Actions](https://github.com/NjeysN/ie-toolkit/actions/workflows/ci.yml). If any check fails, the site is not deployed.
+A tool that gives wrong answers is worse than no tool. Every method is checked in several ways, and all checks run automatically on every push through [GitHub Actions](https://github.com/NjeysN/ie-toolkit/actions/workflows/ci.yml). If any check fails, the site is not deployed.
 
 You can also see the checks run live in your browser on the **[Verification page](https://njeysn.github.io/ie-toolkit/verification)**.
 
 ## 1. Known answers (hand-solved examples)
 
 Each module has small problems solved by hand, step by step, before the code was written. The tests check the exact sequence, station layout or value, not just "close enough".
+
+The known answers live in **one shared list** ([`src/IEToolkit.Verification/KnownAnswers.cs`](src/IEToolkit.Verification/KnownAnswers.cs)). The test project runs every entry, and the website's Verification page runs the same entries, so the page can never show ✓ for something the tests don't check.
 
 | Module | Example | Expected |
 |---|---|---|
@@ -22,6 +24,7 @@ Each module has small problems solved by hand, step by step, before the code was
 | Inventory | Newsvendor μ = 100, σ = 20, Cu = 4, Co = 1 | Critical ratio 0.8, order 116.83 |
 | Forecasting | 10, 20, 30 with α = 0.5 | Forecasts 10, 15, next 22.5; MAD 12.5; tracking signal 2 |
 | Forecasting | 3, 5, 4, 8 | Least-squares line 1.5 + 1.4t |
+| Scheduling | 5 jobs, 3 machines, CDS | Order J2 → J5 → J1 → J4 → J3, makespan 42 (also reproduced by an independent Python implementation; the true optimum is 37, which shows CDS is a heuristic) |
 
 ## 2. Reference values
 
@@ -49,9 +52,23 @@ Some checks don't need a known answer, because the result must obey a rule whate
 - **EOQ:** no other order quantity is cheaper than Q\*.
 - **Holt's method:** on a perfectly straight trend, the forecast error is exactly zero.
 
-## 5. Bad input
+## 5. Bad input and boundaries
 
 The library rejects input that has no sensible answer, with a clear message instead of a wrong number. Examples: negative times, a task longer than the cycle time, a precedence loop, a predecessor that doesn't exist, production slower than demand, α outside 0–1.
+
+Boundaries are tested on both sides. A job finishing exactly on its due date is on time. A task exactly as long as the cycle time fits. An EOQ landing exactly on the next price break gets the lower price.
+
+Typed numbers are read strictly: `12.5` and `12,5` both work, so a column pasted from Turkish or English Excel is read correctly. Input that could mean two things, like `1,2,3` or `1.234,5`, is rejected instead of guessed.
+
+## 6. Testing the tests: mutation testing
+
+Passing tests only matter if they would fail when the code is wrong. [Stryker.NET](https://stryker-mutator.io/) checks this on every push: it plants hundreds of small bugs in the library, one at a time (for example `<` becomes `<=`, `+` becomes `−`, or a line is deleted), and runs the tests against each. A planted bug that makes a test fail is **caught**. The share caught is the **mutation score**.
+
+- The latest score is shown on the [Verification page](https://njeysn.github.io/ie-toolkit/verification), with the [full report](https://njeysn.github.io/ie-toolkit/mutation/) listing every planted bug.
+- Changes to error message text are not counted, because they can't change a result.
+- The first run scored 71%. The surviving bugs led to new tests for boundaries, input checks, rarely used outputs and a hand-solved CDS example, and to removing one piece of dead code.
+
+**Why the score isn't 100%:** some planted bugs are *equivalent*. They change the code but can't change any result, so no test can catch them. For example, in the least-squares slope, replacing Σ(t − t̄)(y − ȳ) with Σ(t − t̄)(y + ȳ) gives the same number because Σ(t − t̄) = 0. Another example is a redundant input check that a later check already covers. These are reviewed by hand rather than hidden.
 
 ## Running the tests
 
@@ -59,4 +76,10 @@ The library rejects input that has no sensible answer, with a clear message inst
 dotnet test
 ```
 
-48 tests, about 5 seconds.
+About 110 tests (including every known answer as its own test case), in a few seconds. To run mutation testing locally:
+
+```bash
+dotnet tool install --global dotnet-stryker
+cd tests/IEToolkit.Tests
+dotnet stryker
+```

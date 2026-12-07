@@ -151,7 +151,8 @@ public static class Forecaster
             sxy += dt * (y[i] - yMean);
             sxx += dt * dt;
         }
-        double slope = sxx == 0 ? 0 : sxy / sxx;
+        // sxx > 0 because Forecast requires at least 2 periods.
+        double slope = sxy / sxx;
         return (yMean - slope * tMean, slope);
     }
 

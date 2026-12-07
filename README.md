@@ -12,6 +12,10 @@ Classic industrial engineering methods as a tested C# library, with a web app th
 
 Operations courses teach scheduling, line balancing, inventory and forecasting methods by hand. Free tools for them are usually spreadsheets or outdated applets. IE Toolkit puts these methods in one place, shows the result visually, and checks every algorithm against solved textbook-style examples.
 
+## For students
+
+Every page has a **Learn** section that explains the topic: the problem, key formulas, which method fits which goal, common mistakes, and short exercises to try in the tool. The comparison tables show how each method trades off against the others, and the conventions each method uses are written out, so results can be matched against a textbook.
+
 ## Features
 
 | Module | Methods |
@@ -64,12 +68,13 @@ The algorithms are kept separate from the UI, so the same library can be used fr
 
 ## Testing
 
-Correctness comes first. 48 automated tests run on every push, and the site is only deployed if all of them pass. Each method is checked four ways:
+Correctness comes first. About 110 automated tests run on every push, and the site is only deployed if all of them pass. Each method is checked in five ways:
 
 1. **Known answers:** hand-solved and textbook examples must be reproduced exactly
 2. **Reference values:** the inverse normal function must match z-table values
 3. **Brute force:** on 320 random problems, every possible solution is tried, and the rules theory calls optimal (SPT, EDD, WSPT, Moore–Hodgson, Johnson) must match the true best every time
 4. **Rules that must always hold:** for example, no station exceeds the cycle time and precedence is never broken, on any input
+5. **Mutation testing:** Stryker.NET plants hundreds of small bugs in the code and measures how many the tests catch. The score and full report are published with every deploy
 
 See [TESTING.md](TESTING.md) for every check and where each expected value comes from, or watch them run live on the [Verification page](https://njeysn.github.io/ie-toolkit/verification).
 

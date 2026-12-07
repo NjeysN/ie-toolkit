@@ -55,7 +55,7 @@ jobs:
         run: dotnet tool install --global dotnet-stryker
       - name: Run mutation tests
         working-directory: tests/IEToolkit.Tests
-        run: dotnet stryker --project IEToolkit.Core.csproj --reporter html --reporter json --reporter progress
+        run: dotnet stryker   # settings in stryker-config.json
       - name: Summarize score
         run: |
           mkdir -p mutation-out/mutation
