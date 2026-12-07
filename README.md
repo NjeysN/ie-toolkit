@@ -64,10 +64,14 @@ The algorithms are kept separate from the UI, so the same library can be used fr
 
 ## Testing
 
-40 tests check every algorithm against hand-solved, textbook-style examples. Some go further:
-- Johnson's rule is compared with every possible job order (brute force) to confirm it's optimal
-- Every line balance is checked for cycle time and precedence violations
-- The inverse normal function is checked against z-table values
+Correctness comes first. 48 automated tests run on every push, and the site is only deployed if all of them pass. Each method is checked four ways:
+
+1. **Known answers:** hand-solved and textbook examples must be reproduced exactly
+2. **Reference values:** the inverse normal function must match z-table values
+3. **Brute force:** on 320 random problems, every possible solution is tried, and the rules theory calls optimal (SPT, EDD, WSPT, Moore–Hodgson, Johnson) must match the true best every time
+4. **Rules that must always hold:** for example, no station exceeds the cycle time and precedence is never broken, on any input
+
+See [TESTING.md](TESTING.md) for every check and where each expected value comes from, or watch them run live on the [Verification page](https://njeysn.github.io/ie-toolkit/verification).
 
 ```bash
 dotnet test
