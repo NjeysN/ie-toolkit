@@ -16,7 +16,7 @@ public sealed record LotSizeResult(
     public double TotalCost => OrderingCost + HoldingCost + PurchaseCost;
 
     /// <summary>Time between orders, as a fraction of a year.</summary>
-    public double CycleTimeYears => OrdersPerYear == 0 ? 0 : 1 / OrdersPerYear;
+    public double CycleTimeYears => 1 / OrdersPerYear;   // OrdersPerYear > 0: demand and quantity are validated
 }
 
 /// <summary>A price that applies from a minimum order quantity upward.</summary>
@@ -49,7 +49,7 @@ public static class InventoryModels
     /// <summary>Annual costs for any order quantity Q (no production rate).</summary>
     public static LotSizeResult CostAt(double quantity, double demand, double orderCost, double holdingCost, double unitPrice = 0)
     {
-        Positive(quantity, "Quantity");
+        Positive(quantity, "Quantity"); Positive(demand, "Demand");
         return new LotSizeResult(quantity, demand / quantity * orderCost, quantity / 2 * holdingCost,
             demand * unitPrice, quantity, demand / quantity);
     }

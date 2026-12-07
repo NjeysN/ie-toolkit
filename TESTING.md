@@ -66,9 +66,16 @@ Passing tests only matter if they would fail when the code is wrong. [Stryker.NE
 
 - The latest score is shown on the [Verification page](https://njeysn.github.io/ie-toolkit/verification), with the [full report](https://njeysn.github.io/ie-toolkit/mutation/) listing every planted bug.
 - Changes to error message text are not counted, because they can't change a result.
-- The first run scored 71%. The surviving bugs led to new tests for boundaries, input checks, rarely used outputs and a hand-solved CDS example, and to removing one piece of dead code.
+- **The build fails if the score drops below 90%**, so test quality can't quietly slip.
+- The first run scored 71%. Each surviving bug was reviewed by hand. That led to new tests for boundaries, input checks, rarely used outputs, error messages that named the wrong input, and a hand-solved CDS example. It also led to removing two pieces of dead code. The second run scored 94%, and the tests added after it close most of the remaining real gaps.
 
-**Why the score isn't 100%:** some planted bugs are *equivalent*. They change the code but can't change any result, so no test can catch them. For example, in the least-squares slope, replacing Σ(t − t̄)(y − ȳ) with Σ(t − t̄)(y + ȳ) gives the same number because Σ(t − t̄) = 0. Another example is a redundant input check that a later check already covers. These are reviewed by hand rather than hidden.
+**Why the score isn't 100%:** some planted bugs are *equivalent*. They change the code but can't change any result, so no test can catch them. The surviving ones fall into a few groups, all reviewed by hand rather than hidden:
+
+- **Algebra:** in the least-squares slope, Σ(t − t̄)(y + ȳ) equals Σ(t − t̄)(y − ȳ) because Σ(t − t̄) = 0.
+- **Tolerances:** changing `>` to `>=` on a `1e-9` floating-point tolerance only matters for values within a billionth of the limit.
+- **Formula boundaries:** the inverse normal switches formulas at p = 0.02425, and both formulas give the same value there.
+- **Ties:** when two CDS sub-problems give the same makespan, picking either one is equally correct.
+- **Built-in null checks:** removing a null check where LINQ already throws the same exception.
 
 ## Running the tests
 
@@ -76,7 +83,7 @@ Passing tests only matter if they would fail when the code is wrong. [Stryker.NE
 dotnet test
 ```
 
-About 110 tests (including every known answer as its own test case), in a few seconds. To run mutation testing locally:
+About 115 tests (including every known answer as its own test case), in a few seconds. To run mutation testing locally:
 
 ```bash
 dotnet tool install --global dotnet-stryker

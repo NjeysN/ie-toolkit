@@ -68,13 +68,13 @@ The algorithms are kept separate from the UI, so the same library can be used fr
 
 ## Testing
 
-Correctness comes first. About 110 automated tests run on every push, and the site is only deployed if all of them pass. Each method is checked in five ways:
+Correctness comes first. About 115 automated tests run on every push, and the site is only deployed if all of them pass. Each method is checked in five ways:
 
 1. **Known answers:** hand-solved and textbook examples must be reproduced exactly
 2. **Reference values:** the inverse normal function must match z-table values
 3. **Brute force:** on 320 random problems, every possible solution is tried, and the rules theory calls optimal (SPT, EDD, WSPT, Moore–Hodgson, Johnson) must match the true best every time
 4. **Rules that must always hold:** for example, no station exceeds the cycle time and precedence is never broken, on any input
-5. **Mutation testing:** Stryker.NET plants hundreds of small bugs in the code and measures how many the tests catch. The score and full report are published with every deploy
+5. **Mutation testing:** Stryker.NET plants hundreds of small bugs in the code and measures how many the tests catch. The build fails below 90%, and the score and full report are published with every deploy
 
 See [TESTING.md](TESTING.md) for every check and where each expected value comes from, or watch them run live on the [Verification page](https://njeysn.github.io/ie-toolkit/verification).
 
