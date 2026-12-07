@@ -1,0 +1,233 @@
+@page "/line-balancing"
+@using IEToolkit.Core.LineBalancing
+
+<PageTitle>Line balancing · IE Toolkit</PageTitle>
+
+<h1>Line balancing</h1>
+<p class="lead">Assign assembly tasks to workstations without breaking precedence or exceeding the cycle time.</p>
+
+<div class="grid">
+    <section class="panel">
+        <h2>Tasks</h2>
+        <div class="table-wrap">
+            <table class="input-table">
+                <thead>
+                    <tr><th>Task</th><th>Time</th><th>Predecessors</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td><input @bind="row.Id" @bind:after="Recalculate" aria-label="Task id" /></td>
+                            <td><input type="number" min="0" step="any" @bind="row.Time" @bind:after="Recalculate" aria-label="Task time" /></td>
+                            <td><input @bind="row.Predecessors" @bind:after="Recalculate" placeholder="A, B" aria-label="Predecessors" /></td>
+                            <td><button class="icon" title="Remove task" @onclick="() => Remove(row)">×</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="row-actions">
+            <button class="btn" @onclick="Add">Add task</button>
+            <button class="btn ghost" @onclick="LoadExample">Load example</button>
+        </div>
+
+        <div class="tabs small">
+            <button class="@(fromDemand ? "tab" : "tab active")" @onclick="() => SetMode(false)">Enter cycle time</button>
+            <button class="@(fromDemand ? "tab active" : "tab")" @onclick="() => SetMode(true)">From demand</button>
+        </div>
+        @if (fromDemand)
+        {
+            <div class="fields">
+                <label class="field">Available time per day <input type="number" min="0" step="any" @bind="availableTime" @bind:after="Recalculate" /></label>
+                <label class="field">Demand per day <input type="number" min="0" step="any" @bind="demand" @bind:after="Recalculate" /></label>
+            </div>
+        }
+        else
+        {
+            <label class="field">Cycle time <input type="number" min="0" step="any" @bind="cycleTime" @bind:after="Recalculate" /></label>
+        }
+
+        <label class="field">
+            Rule
+            <select @bind="rule" @bind:after="Recalculate">
+                @foreach (var r in Enum.GetValues<BalancingRule>())
+                {
+                    <option value="@r">@Name(r)</option>
+                }
+            </select>
+        </label>
+        <p class="hint">@Explain(rule)</p>
+    </section>
+
+    <section class="panel">
+        @if (error is not null)
+        {
+            <p class="error">@error</p>
+        }
+        else if (result is not null)
+        {
+            <h2>Result</h2>
+            <div class="metrics">
+                <Metric Label="Cycle time" Value="@result.CycleTime" />
+                <Metric Label="Stations" Value="@result.StationCount" />
+                <Metric Label="Theoretical minimum" Value="@result.TheoreticalMinStations" />
+                <Metric Label="Efficiency %" Value="@(result.Efficiency * 100)" />
+                <Metric Label="Balance delay %" Value="@(result.BalanceDelay * 100)" />
+                <Metric Label="Smoothness index" Value="@result.SmoothnessIndex" />
+            </div>
+            <GanttChart Bars="@Bars(result)" Scale="@result.CycleTime" />
+            <p class="hint">Each row is a station. The empty part of a row is idle time; the full width is the cycle time.</p>
+
+            <table class="compare">
+                <thead><tr><th>Station</th><th>Tasks</th><th>Time</th><th>Idle</th></tr></thead>
+                <tbody>
+                    @foreach (var s in result.Stations)
+                    {
+                        <tr>
+                            <td>@s.Number</td>
+                            <td>@string.Join(", ", s.Tasks.Select(t => t.Id))</td>
+                            <td>@RuleInfo.Format(s.Time)</td>
+                            <td>@RuleInfo.Format(s.IdleTime)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>
+
+@if (error is null && comparison.Count > 0)
+{
+    <section class="panel">
+        <h2>Compare all rules</h2>
+        <p class="hint">Heuristics don't always find the fewest stations, so it's worth trying each one.</p>
+        <div class="table-wrap">
+            <table class="compare">
+                <thead><tr><th>Rule</th><th>Stations</th><th>Efficiency</th><th>Smoothness</th><th>Layout</th></tr></thead>
+                <tbody>
+                    @foreach (var c in comparison)
+                    {
+                        <tr class="@(c.Rule == rule ? "selected" : "")">
+                            <td>@Name(c.Rule)</td>
+                            <td class="@(c.StationCount == comparison.Min(x => x.StationCount) ? "best" : "")">@c.StationCount</td>
+                            <td>@RuleInfo.Format(c.Efficiency * 100)%</td>
+                            <td class="@(Math.Abs(c.SmoothnessIndex - comparison.Min(x => x.SmoothnessIndex)) < 1e-9 ? "best" : "")">@RuleInfo.Format(c.SmoothnessIndex)</td>
+                            <td class="seq">@string.Join(" | ", c.Stations.Select(s => string.Join(" ", s.Tasks.Select(t => t.Id))))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private sealed class TaskRow
+    {
+        public string Id { get; set; } = "";
+        public double Time { get; set; }
+        public string Predecessors { get; set; } = "";
+    }
+
+    private List<TaskRow> rows = Example();
+    private bool fromDemand;
+    private double cycleTime = 10, availableTime = 420, demand = 42;
+    private BalancingRule rule = BalancingRule.RankedPositionalWeight;
+    private BalanceResult? result;
+    private List<BalanceResult> comparison = [];
+    private string? error;
+
+    protected override void OnInitialized() => Recalculate();
+
+    private static List<TaskRow> Example() =>
+    [
+        new() { Id = "A", Time = 5 },
+        new() { Id = "B", Time = 3, Predecessors = "A" },
+        new() { Id = "C", Time = 4, Predecessors = "A" },
+        new() { Id = "D", Time = 3, Predecessors = "B" },
+        new() { Id = "E", Time = 6, Predecessors = "C" },
+        new() { Id = "F", Time = 1, Predecessors = "C" },
+        new() { Id = "G", Time = 4, Predecessors = "D, E, F" },
+        new() { Id = "H", Time = 2, Predecessors = "G" },
+    ];
+
+    private void Recalculate()
+    {
+        try
+        {
+            double c = fromDemand ? LineBalancer.CycleTime(availableTime, demand) : cycleTime;
+            var tasks = rows.Select(r => new WorkTask(r.Id.Trim(), r.Time, InputParsing.Ids(r.Predecessors))).ToList();
+            result = LineBalancer.Balance(tasks, c, rule);
+            comparison = Enum.GetValues<BalancingRule>().Select(x => LineBalancer.Balance(tasks, c, x)).ToList();
+            error = null;
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+            result = null;
+            comparison = [];
+        }
+    }
+
+    private void SetMode(bool demandMode)
+    {
+        fromDemand = demandMode;
+        Recalculate();
+    }
+
+    private void Add()
+    {
+        var id = Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).FirstOrDefault(c => rows.All(r => r.Id != c))
+                 ?? $"T{rows.Count + 1}";
+        rows.Add(new TaskRow { Id = id, Time = 1, Predecessors = rows.Count > 0 ? rows[^1].Id : "" });
+        Recalculate();
+    }
+
+    private void Remove(TaskRow row)
+    {
+        rows.Remove(row);
+        foreach (var r in rows)
+            r.Predecessors = string.Join(", ", InputParsing.Ids(r.Predecessors).Where(p => p != row.Id));
+        Recalculate();
+    }
+
+    private void LoadExample()
+    {
+        rows = Example();
+        fromDemand = false;
+        cycleTime = 10;
+        Recalculate();
+    }
+
+    private static string Name(BalancingRule r) => r switch
+    {
+        BalancingRule.LargestCandidate => "Largest Candidate Rule",
+        BalancingRule.RankedPositionalWeight => "Ranked Positional Weight",
+        BalancingRule.MostFollowers => "Most following tasks",
+        _ => r.ToString()
+    };
+
+    private static string Explain(BalancingRule r) => r switch
+    {
+        BalancingRule.LargestCandidate => "Fills each station with the longest task that fits and whose predecessors are done.",
+        BalancingRule.RankedPositionalWeight => "Ranks tasks by their own time plus the time of every task after them, so tasks that hold up a lot of work go first.",
+        BalancingRule.MostFollowers => "Ranks tasks by how many tasks come after them.",
+        _ => ""
+    };
+
+    private static List<GanttBar> Bars(BalanceResult r)
+    {
+        var bars = new List<GanttBar>();
+        foreach (var s in r.Stations)
+        {
+            double t = 0;
+            foreach (var task in s.Tasks)
+            {
+                bars.Add(new GanttBar($"S{s.Number}", task.Id, t, t + task.Time));
+                t += task.Time;
+            }
+        }
+        return bars;
+    }
+}
