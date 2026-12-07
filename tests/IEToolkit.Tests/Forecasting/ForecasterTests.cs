@@ -114,6 +114,6 @@ public class ForecastComparisonTests
     public void Compare_leaves_out_methods_whose_settings_do_not_fit()
     {
         var results = Forecaster.Compare([10, 12, 14], new() { Periods = 5 });   // MA(5) needs more data
-        Assert.False(results.Any(r => r.Method == ForecastMethod.MovingAverage));
+        Assert.DoesNotContain(results, r => r.Method == ForecastMethod.MovingAverage);
     }
 }

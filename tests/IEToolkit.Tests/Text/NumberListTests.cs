@@ -49,7 +49,7 @@ public class NumberListTests
     [Fact]
     public void Empty_input_gives_an_empty_list()
     {
-        Assert.Equal(0, NumberList.Parse("  \n ").Count);
-        Assert.Equal(0, NumberList.Parse(null).Count);
+        Assert.Empty(NumberList.Parse("  \n "));
+        Assert.Empty(NumberList.Parse(null));
     }
 }

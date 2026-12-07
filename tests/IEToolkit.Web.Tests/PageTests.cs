@@ -101,7 +101,7 @@ public class PageTests : TestContext
     [Fact]
     public void Verification_page_passes_every_known_answer()
     {
-        var page = RenderComponent<Verification>();
+        var page = RenderComponent<IEToolkit.Web.Pages.Verification>();
         var tag = page.Find(".panel .tag").TextContent;
         var parts = tag.Split(' ');
 
