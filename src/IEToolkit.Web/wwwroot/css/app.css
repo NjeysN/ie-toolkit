@@ -253,3 +253,12 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 }
 .loading-progress-text { position: absolute; text-align: center; font-weight: bold; color: var(--muted); inset: calc(20vh + 3.25rem) 0 auto .2rem; }
 .loading-progress-text:after { content: var(--blazor-load-percentage-text, "Loading"); }
+
+/* Verification page */
+.cards.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-bottom: 16px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.panel-head h2 { margin: 0; }
+.tag.fail, td.fail { background: var(--danger-soft); color: var(--danger); }
+td.pass { color: var(--accent); font-weight: 700; }
+td.fail { font-weight: 700; }
+.btn:disabled { opacity: .6; cursor: progress; }

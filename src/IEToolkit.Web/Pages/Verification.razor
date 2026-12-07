@@ -1,0 +1,107 @@
+@page "/verification"
+@using IEToolkit.Web.Verification
+
+<PageTitle>Verification · IE Toolkit</PageTitle>
+
+<h1>Verification</h1>
+<p class="lead">
+    How do you know the answers are right? Every method is checked three ways. The checks below run live in your
+    browser, on the same code the tool uses.
+</p>
+
+<div class="cards three">
+    <div class="card">
+        <h3>1. Known answers</h3>
+        <p>Examples solved by hand, textbook problems and statistical table values. The library has to reproduce each one exactly.</p>
+    </div>
+    <div class="card">
+        <h3>2. Brute force</h3>
+        <p>Random problems where every possible job order is tried. Rules that theory calls optimal have to match the true best answer every time.</p>
+    </div>
+    <div class="card">
+        <h3>3. Automated tests</h3>
+        <p>@TestCount xUnit tests run on every change through GitHub Actions. A change that breaks one isn't deployed.</p>
+        <a href="https://github.com/NjeysN/ie-toolkit/actions/workflows/ci.yml" target="_blank" rel="noopener">See the test runs</a>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="panel-head">
+        <h2>Known answers</h2>
+        <span class="@(passed == results.Count ? "tag ready" : "tag fail")">@passed / @results.Count passed</span>
+    </div>
+    <div class="table-wrap">
+        <table class="compare">
+            <thead>
+                <tr><th>Module</th><th>Check</th><th>Expected value from</th><th>Expected</th><th>Computed</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in results)
+                {
+                    <tr>
+                        <td class="seq">@r.Check.Module</td>
+                        <td>@r.Check.What</td>
+                        <td class="seq">@r.Check.Source</td>
+                        <td>@Show(r.Check.Expected)</td>
+                        <td>@(r.Actual is { } a ? Show(a) : r.Error)</td>
+                        <td class="@(r.Passed ? "pass" : "fail")">@(r.Passed ? "✓" : "✗")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <h2>Brute force on random problems</h2>
+        <button class="btn primary" @onclick="RunBruteForce" disabled="@running">@(running ? "Running…" : "Run 20 new random problems")</button>
+    </div>
+    <p class="hint">
+        Each problem has 6 jobs, so there are 720 possible orders. The tool tries all of them, finds the true best,
+        and compares it with the rule's answer. Each run uses new random numbers.
+    </p>
+    @if (bruteForce.Count > 0)
+    {
+        <table class="compare">
+            <thead><tr><th>Claim</th><th>Problems</th><th>Rule matched the true best</th><th>Orders tried</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var b in bruteForce)
+                {
+                    <tr>
+                        <td>@b.Claim</td>
+                        <td>@b.Instances</td>
+                        <td>@b.Matches</td>
+                        <td>@b.SolutionsTried.ToString("N0")</td>
+                        <td class="@(b.Matches == b.Instances ? "pass" : "fail")">@(b.Matches == b.Instances ? "✓" : "✗")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private const int TestCount = 48;
+
+    private List<CheckResult> results = [];
+    private int passed;
+    private List<BruteForceResult> bruteForce = [];
+    private bool running;
+
+    protected override void OnInitialized()
+    {
+        results = KnownAnswers.RunAll();
+        passed = results.Count(r => r.Passed);
+    }
+
+    private async Task RunBruteForce()
+    {
+        running = true;
+        await Task.Delay(30); // let the button show "Running…" before the work starts
+        bruteForce = BruteForce.Run(20, Environment.TickCount);
+        running = false;
+    }
+
+    private static string Show(double v) => v.ToString(Math.Abs(v - Math.Round(v)) < 1e-9 ? "0" : "0.####");
+}
