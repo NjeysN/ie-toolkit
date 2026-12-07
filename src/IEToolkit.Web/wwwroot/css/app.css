@@ -255,8 +255,7 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .loading-progress-text:after { content: var(--blazor-load-percentage-text, "Loading"); }
 
 /* Verification page */
-.cards.four { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 16px; }
-.card p.score { font-size: 1.6rem; font-weight: 700; color: var(--accent); margin: 0; }
+.cards + .panel { margin-top: 16px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .panel-head h2 { margin: 0; }
 .tag.fail, td.fail { background: var(--danger-soft); color: var(--danger); }

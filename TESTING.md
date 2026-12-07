@@ -81,7 +81,7 @@ Typed numbers are read strictly: `12.5` and `12,5` both work, so a column pasted
 
 Passing tests only matter if they would fail when the code is wrong. [Stryker.NET](https://stryker-mutator.io/) checks this on every push: it plants hundreds of small bugs in the library, one at a time (for example `<` becomes `<=`, `+` becomes `−`, or a line is deleted), and runs the tests against each. A planted bug that makes a test fail is **caught**. The share caught is the **mutation score**.
 
-- The latest score is shown on the [Verification page](https://njeysn.github.io/ie-toolkit/verification), with the [full report](https://njeysn.github.io/ie-toolkit/mutation/) listing every planted bug.
+- The [full report](https://njeysn.github.io/ie-toolkit/mutation/) from the latest deploy lists every planted bug and whether it was caught.
 - Changes to error message text are not counted, because they can't change a result.
 - **The build fails if the score drops below 90%**, so test quality can't quietly slip.
 - The first run scored 71%. Each surviving bug was reviewed by hand. That led to new tests for boundaries, input checks, rarely used outputs, error messages that named the wrong input, and a hand-solved CDS example. It also led to removing two pieces of dead code. The second run scored 94%, and the tests added after it close most of the remaining real gaps.
@@ -96,7 +96,7 @@ Passing tests only matter if they would fail when the code is wrong. [Stryker.NE
 
 ## 9. The website itself
 
-The library tests don't cover the pages, so [bUnit](https://bunit.dev/) component tests render each page and use it the way a person would: choosing a rule, switching to the flow shop tab, adding a job, typing `12,5` into the forecasting data, changing the cycle time until a task no longer fits. Then they check the numbers on screen. The Verification page is also checked to show every known answer as passed.
+The library tests don't cover the pages, so [bUnit](https://bunit.dev/) component tests render each page and use it the way a person would: choosing a rule, switching to the flow shop tab, adding a job, typing `12,5` into the forecasting data, changing the cycle time until a task no longer fits. Then they check the numbers on screen. The Verification page is also checked to show every known answer as passed, and to show only user-facing checks.
 
 ## 10. Fair comparisons
 

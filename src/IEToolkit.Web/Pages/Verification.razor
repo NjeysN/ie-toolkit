@@ -1,17 +1,14 @@
 @page "/verification"
 @using IEToolkit.Verification
-@using System.Net.Http.Json
-@inject HttpClient Http
 
 <PageTitle>Verification · IE Toolkit</PageTitle>
 
 <h1>Verification</h1>
 <p class="lead">
-    How do you know the answers are right? Every method is checked four ways. The checks below run live in your
-    browser, on the same code the tool uses.
+    How do you know the answers are right? The checks below run live in your browser, on the same code the tool uses.
 </p>
 
-<div class="cards four">
+<div class="cards">
     <div class="card">
         <h3>1. Known answers</h3>
         <p>Examples solved by hand, textbook problems and statistical table values. The library has to reproduce each one exactly.</p>
@@ -19,25 +16,6 @@
     <div class="card">
         <h3>2. Brute force</h3>
         <p>Random problems where every possible job order is tried. Rules that theory calls optimal have to match the true best answer every time.</p>
-    </div>
-    <div class="card">
-        <h3>3. Automated tests</h3>
-        <p>The full xUnit suite, including every known answer below, runs on every change through GitHub Actions. A change that breaks a test isn't deployed.</p>
-        <a href="https://github.com/NjeysN/ie-toolkit/actions/workflows/ci.yml" target="_blank" rel="noopener">See the test runs</a>
-    </div>
-    <div class="card">
-        <h3>4. Testing the tests</h3>
-        <p>Mutation testing plants hundreds of small bugs in the code, like turning &lt; into &lt;=, and counts how many the tests catch.</p>
-        @if (mutation is not null)
-        {
-            <p class="score">@RuleInfo.Format(mutation.Score)% caught</p>
-            <p class="hint">@(mutation.Killed + mutation.Timeout) of @(mutation.Killed + mutation.Timeout + mutation.Survived + mutation.NoCoverage) planted bugs, measured @mutation.Date.</p>
-            <a href="mutation/" target="_blank" rel="noopener">Full mutation report</a>
-        }
-        else
-        {
-            <p class="hint">The score appears after the next deploy.</p>
-        }
     </div>
 </div>
 
@@ -98,27 +76,15 @@
 </section>
 
 @code {
-    private sealed record MutationInfo(double Score, int Killed, int Timeout, int Survived, int NoCoverage, string Date);
-
-    private MutationInfo? mutation;
-
     private List<CheckResult> results = [];
     private int passed;
     private List<BruteForceResult> bruteForce = [];
     private bool running;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         results = KnownAnswers.RunAll();
         passed = results.Count(r => r.Passed);
-        try
-        {
-            mutation = await Http.GetFromJsonAsync<MutationInfo>("mutation.json");
-        }
-        catch (Exception)
-        {
-            mutation = null; // not published yet, or running locally
-        }
     }
 
     private async Task RunBruteForce()

@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Net;
 using IEToolkit.Web.Pages;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace IEToolkit.Web.Tests;
 
@@ -15,8 +13,6 @@ public class PageTests : TestContext
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        // The Verification page asks for mutation.json; answer "not found", as when running locally.
-        Services.AddSingleton(new HttpClient(new NotFoundHandler()) { BaseAddress = new Uri("http://localhost/") });
     }
 
     [Fact]
@@ -99,6 +95,14 @@ public class PageTests : TestContext
     }
 
     [Fact]
+    public void Verification_page_shows_only_user_facing_checks()
+    {
+        var page = RenderComponent<IEToolkit.Web.Pages.Verification>();
+        Assert.Equal(2, page.FindAll(".card").Count);
+        Assert.DoesNotContain("mutation", page.Markup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Verification_page_passes_every_known_answer()
     {
         var page = RenderComponent<IEToolkit.Web.Pages.Verification>();
@@ -107,11 +111,5 @@ public class PageTests : TestContext
 
         Assert.Equal(parts[0], parts[2]);   // "25 / 25 passed"
         Assert.Empty(page.FindAll("td.fail"));
-    }
-
-    private sealed class NotFoundHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 }
