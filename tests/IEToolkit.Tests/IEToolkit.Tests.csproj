@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Reference\reference-values.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\IEToolkit.Core\IEToolkit.Core.csproj" />
     <ProjectReference Include="..\..\src\IEToolkit.Verification\IEToolkit.Verification.csproj" />
