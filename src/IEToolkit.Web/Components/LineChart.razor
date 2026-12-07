@@ -1,0 +1,116 @@
+<figure class="chart">
+    <svg viewBox="0 0 @W @H" role="img" aria-label="@AriaLabel">
+        @foreach (var t in YTicks)
+        {
+            <g>
+                <line class="grid-line" x1="@L" x2="@(W - R)" y1="@Y(t)" y2="@Y(t)" />
+                <text class="axis-text" x="@(L - 6)" y="@Y(t)" text-anchor="end" dominant-baseline="middle">@RuleInfo.Format(t)</text>
+            </g>
+        }
+        @foreach (var t in XTicks)
+        {
+            <g><text class="axis-text" x="@X(t)" y="@(H - B + 16)" text-anchor="middle">@RuleInfo.Format(t)</text></g>
+        }
+        <line class="axis-line" x1="@L" x2="@(W - R)" y1="@(H - B)" y2="@(H - B)" />
+
+        @if (Marker is { } m && m >= xMin && m <= xMax)
+        {
+            <g>
+                <line class="marker-line" x1="@X(m)" x2="@X(m)" y1="@T" y2="@(H - B)" />
+                <text class="axis-text strong" x="@X(m)" y="@(T - 6)" text-anchor="middle">@MarkerLabel</text>
+            </g>
+        }
+
+        @for (int i = 0; i < Series.Count; i++)
+        {
+            var s = Series[i];
+            var cls = $"s{i % 4}";
+            <g>
+                @foreach (var segment in Segments(s))
+                {
+                    <polyline class="series @cls @(s.Dashed ? "dashed" : "")" points="@segment" />
+                }
+                @if (s.ShowDots)
+                {
+                    foreach (var p in s.Points.Where(p => p.Y is not null))
+                    {
+                        <circle class="dot @cls" cx="@X(p.X)" cy="@Y(p.Y!.Value)" r="3" />
+                    }
+                }
+            </g>
+        }
+
+        @if (XLabel is not null)
+        {
+            <g><text class="axis-text" x="@F((L + W - R) / 2)" y="@(H - 4)" text-anchor="middle">@XLabel</text></g>
+        }
+    </svg>
+    <figcaption class="legend">
+        @for (int i = 0; i < Series.Count; i++)
+        {
+            <span><i class="swatch s@(i % 4) @(Series[i].Dashed ? "dashed" : "")"></i>@Series[i].Name</span>
+        }
+    </figcaption>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
+    [Parameter] public string? XLabel { get; set; }
+    [Parameter] public bool YFromZero { get; set; } = true;
+    /// <summary>Optional vertical line, e.g. at the EOQ.</summary>
+    [Parameter] public double? Marker { get; set; }
+    [Parameter] public string? MarkerLabel { get; set; }
+    [Parameter] public string AriaLabel { get; set; } = "Line chart";
+
+    private const double W = 640, H = 280, L = 52, R = 16, T = 22, B = 40;
+    private double xMin, xMax, yMin, yMax;
+
+    protected override void OnParametersSet()
+    {
+        var pts = Series.SelectMany(s => s.Points).Where(p => p.Y is not null).ToList();
+        if (pts.Count == 0) { xMin = 0; xMax = 1; yMin = 0; yMax = 1; return; }
+
+        xMin = pts.Min(p => p.X);
+        xMax = Math.Max(pts.Max(p => p.X), xMin + 1e-9);
+        double lo = pts.Min(p => p.Y!.Value), hi = pts.Max(p => p.Y!.Value);
+        if (YFromZero) lo = Math.Min(0, lo);
+        double pad = (hi - lo) * 0.08;
+        if (pad == 0) pad = Math.Max(1, Math.Abs(hi) * 0.1);
+        (yMin, yMax) = (YFromZero && lo == 0 ? 0 : lo - pad, hi + pad);
+    }
+
+    private IEnumerable<double> YTicks => NiceTicks(yMin, yMax, 5);
+    private IEnumerable<double> XTicks => NiceTicks(xMin, xMax, 8);
+
+    private string X(double v) => F(L + (v - xMin) / (xMax - xMin) * (W - L - R));
+    private string Y(double v) => F(H - B - (v - yMin) / (yMax - yMin) * (H - T - B));
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // Splits a series at missing values so gaps aren't joined by a line.
+    private IEnumerable<string> Segments(ChartSeries s)
+    {
+        var current = new List<string>();
+        foreach (var p in s.Points)
+        {
+            if (p.Y is null)
+            {
+                if (current.Count > 1) yield return string.Join(" ", current);
+                current.Clear();
+                continue;
+            }
+            current.Add($"{X(p.X)},{Y(p.Y.Value)}");
+        }
+        if (current.Count > 1) yield return string.Join(" ", current);
+    }
+
+    // Round tick values (1, 2, 2.5 or 5 × a power of ten) that cover the range.
+    private static IEnumerable<double> NiceTicks(double min, double max, int target)
+    {
+        double span = max - min;
+        if (span <= 0) { yield return min; yield break; }
+        double raw = span / target, mag = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        double step = new[] { 1, 2, 2.5, 5, 10 }.Select(x => x * mag).First(x => x >= raw);
+        for (double v = Math.Ceiling(min / step) * step; v <= max + step * 1e-9; v += step)
+            yield return Math.Round(v, 10);
+    }
+}

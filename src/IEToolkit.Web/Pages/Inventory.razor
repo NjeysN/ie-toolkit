@@ -1,0 +1,247 @@
+@page "/inventory"
+@using IEToolkit.Core.Inventory
+
+<PageTitle>Inventory · IE Toolkit</PageTitle>
+
+<h1>Inventory</h1>
+<p class="lead">How much to order, when to reorder, and how much safety stock to keep.</p>
+
+<div class="tabs" role="tablist">
+    @foreach (var (key, label) in Tabs)
+    {
+        <button role="tab" class="@(tab == key ? "tab active" : "tab")" @onclick="() => tab = key">@label</button>
+    }
+</div>
+
+@switch (tab)
+{
+    case "eoq":
+        <div class="grid">
+            <section class="panel">
+                <h2>Inputs</h2>
+                <div class="fields">
+                    <label class="field">Annual demand (D) <input type="number" min="0" step="any" @bind="demand" /></label>
+                    <label class="field">Cost per order (S) <input type="number" min="0" step="any" @bind="orderCost" /></label>
+                    <label class="field">Holding cost per unit per year (H) <input type="number" min="0" step="any" @bind="holdingCost" /></label>
+                    <label class="field">Unit price (optional) <input type="number" min="0" step="any" @bind="unitPrice" /></label>
+                </div>
+                <label class="check"><input type="checkbox" @bind="useProduction" /> Items are produced, not ordered (EPQ)</label>
+                @if (useProduction)
+                {
+                    <label class="field">Production rate per year (p) <input type="number" min="0" step="any" @bind="productionRate" /></label>
+                }
+                <p class="hint">
+                    @(useProduction
+                        ? "EPQ: Q* = √(2DS / (H(1 − D/p))). Inventory builds up while producing, so the peak is below Q."
+                        : "EOQ: Q* = √(2DS / H). At Q* the yearly ordering cost equals the yearly holding cost.")
+                </p>
+            </section>
+            <section class="panel">
+                @if (Try(() => useProduction
+                    ? InventoryModels.Epq(demand, orderCost, holdingCost, productionRate, unitPrice)
+                    : InventoryModels.Eoq(demand, orderCost, holdingCost, unitPrice), out var lot, out var err1))
+                {
+                    <h2>Result</h2>
+                    <div class="metrics">
+                        <Metric Label="@(useProduction ? "Production quantity" : "Order quantity")" Value="@lot.Quantity" />
+                        <Metric Label="Total cost per year" Value="@lot.TotalCost" />
+                        <Metric Label="@(useProduction ? "Runs per year" : "Orders per year")" Value="@lot.OrdersPerYear" />
+                        <Metric Label="Days between orders (365-day year)" Value="@(lot.CycleTimeYears * 365)" />
+                        <Metric Label="Max inventory" Value="@lot.MaxInventory" />
+                        <Metric Label="Ordering + holding cost" Value="@(lot.OrderingCost + lot.HoldingCost)" />
+                    </div>
+                    <LineChart Series="@CostCurve(lot)" XLabel="Order quantity" Marker="@lot.Quantity" MarkerLabel="Q*"
+                               AriaLabel="Yearly cost against order quantity" />
+                    <p class="hint">The total cost curve is flat near Q*, so rounding to a convenient quantity costs very little.</p>
+                }
+                else
+                {
+                    <p class="error">@err1</p>
+                }
+            </section>
+        </div>
+        break;
+
+    case "discount":
+        <div class="grid">
+            <section class="panel">
+                <h2>Inputs</h2>
+                <div class="fields">
+                    <label class="field">Annual demand (D) <input type="number" min="0" step="any" @bind="demand" /></label>
+                    <label class="field">Cost per order (S) <input type="number" min="0" step="any" @bind="orderCost" /></label>
+                    <label class="field">Holding cost rate (i, % of price) <input type="number" min="0" step="any" @bind="holdingRatePct" /></label>
+                </div>
+                <table class="input-table">
+                    <thead><tr><th>From quantity</th><th>Unit price</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var b in breaks)
+                        {
+                            <tr>
+                                <td><input type="number" min="0" step="any" @bind="b.Min" aria-label="Minimum quantity" /></td>
+                                <td><input type="number" min="0" step="any" @bind="b.Price" aria-label="Unit price" /></td>
+                                <td><button class="icon" title="Remove price" @onclick="() => breaks.Remove(b)">×</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="row-actions">
+                    <button class="btn" @onclick="AddBreak">Add price</button>
+                </div>
+                <p class="hint">All-units discount: the price applies to the whole order once its quantity is reached.</p>
+            </section>
+            <section class="panel">
+                @if (Try(() => InventoryModels.QuantityDiscount(demand, orderCost, holdingRatePct / 100,
+                        breaks.Select(b => new PriceBreak(b.Min, b.Price))), out var disc, out var err2))
+                {
+                    <h2>Result</h2>
+                    <div class="metrics">
+                        <Metric Label="Best order quantity" Value="@disc.Best.Quantity" />
+                        <Metric Label="Unit price" Value="@disc.Best.Break.UnitPrice" />
+                        <Metric Label="Total cost per year" Value="@disc.Best.Cost!.TotalCost" />
+                    </div>
+                    <table class="compare">
+                        <thead><tr><th>Price</th><th>EOQ</th><th>Order qty</th><th>Total cost</th></tr></thead>
+                        <tbody>
+                            @foreach (var o in disc.Options)
+                            {
+                                <tr>
+                                    <td>@RuleInfo.Format(o.Break.UnitPrice)</td>
+                                    <td>@RuleInfo.Format(o.Eoq)</td>
+                                    <td>@(o.Feasible ? RuleInfo.Format(o.Quantity) : "—")</td>
+                                    <td class="@(o == disc.Best ? "best" : "")">@(o.Feasible ? RuleInfo.Format(o.Cost!.TotalCost) : "Not feasible")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="hint">If a price's EOQ is below its minimum, the order is raised to the minimum. If it's beyond the next break, a cheaper price would apply, so that price is skipped.</p>
+                }
+                else
+                {
+                    <p class="error">@err2</p>
+                }
+            </section>
+        </div>
+        break;
+
+    case "rop":
+        <div class="grid">
+            <section class="panel">
+                <h2>Inputs</h2>
+                <div class="fields">
+                    <label class="field">Average demand per day (d) <input type="number" min="0" step="any" @bind="dailyDemand" /></label>
+                    <label class="field">Lead time in days (L) <input type="number" min="0" step="any" @bind="leadTime" /></label>
+                    <label class="field">Std. deviation of daily demand (σ) <input type="number" min="0" step="any" @bind="dailyStdDev" /></label>
+                    <label class="field">Service level % <input type="number" min="50" max="99.99" step="any" @bind="serviceLevelPct" /></label>
+                </div>
+                <p class="hint">ROP = d·L + z·σ·√L. The service level is the chance of not running out while waiting for an order.</p>
+            </section>
+            <section class="panel">
+                @if (Try(() => InventoryModels.ReorderPoint(dailyDemand, leadTime, dailyStdDev, serviceLevelPct / 100), out var rop, out var err3))
+                {
+                    <h2>Result</h2>
+                    <div class="metrics">
+                        <Metric Label="Reorder point" Value="@rop.ReorderPoint" />
+                        <Metric Label="Safety stock" Value="@rop.SafetyStock" />
+                        <Metric Label="Lead time demand" Value="@rop.LeadTimeDemand" />
+                        <Metric Label="z value" Value="@rop.Z" />
+                    </div>
+                    <p class="hint">Place a new order when stock falls to @RuleInfo.Format(rop.ReorderPoint) units.</p>
+                }
+                else
+                {
+                    <p class="error">@err3</p>
+                }
+            </section>
+        </div>
+        break;
+
+    case "newsvendor":
+        <div class="grid">
+            <section class="panel">
+                <h2>Inputs</h2>
+                <div class="fields">
+                    <label class="field">Mean demand (μ) <input type="number" min="0" step="any" @bind="nvMean" /></label>
+                    <label class="field">Std. deviation (σ) <input type="number" min="0" step="any" @bind="nvStdDev" /></label>
+                    <label class="field">Cost of one unit short (Cu) <input type="number" min="0" step="any" @bind="underage" /></label>
+                    <label class="field">Cost of one unit left over (Co) <input type="number" min="0" step="any" @bind="overage" /></label>
+                </div>
+                <p class="hint">For one selling season (newspapers, seasonal goods). Cu is usually price − cost; Co is cost − salvage value.</p>
+            </section>
+            <section class="panel">
+                @if (Try(() => InventoryModels.Newsvendor(nvMean, nvStdDev, underage, overage), out var nv, out var err4))
+                {
+                    <h2>Result</h2>
+                    <div class="metrics">
+                        <Metric Label="Order quantity" Value="@nv.Quantity" />
+                        <Metric Label="Critical ratio" Value="@nv.CriticalRatio" />
+                        <Metric Label="z value" Value="@nv.Z" />
+                    </div>
+                    <p class="hint">Order enough to meet demand @RuleInfo.Format(nv.CriticalRatio * 100)% of the time: Cu ÷ (Cu + Co).</p>
+                }
+                else
+                {
+                    <p class="error">@err4</p>
+                }
+            </section>
+        </div>
+        break;
+}
+
+@code {
+    private static readonly (string Key, string Label)[] Tabs =
+        [("eoq", "EOQ / EPQ"), ("discount", "Quantity discounts"), ("rop", "Reorder point"), ("newsvendor", "Newsvendor")];
+
+    private sealed class BreakRow
+    {
+        public double Min { get; set; }
+        public double Price { get; set; }
+    }
+
+    private string tab = "eoq";
+
+    private double demand = 5000, orderCost = 49, holdingCost = 1, unitPrice, productionRate = 20000;
+    private bool useProduction;
+    private double holdingRatePct = 20;
+    private List<BreakRow> breaks = [new() { Min = 0, Price = 5 }, new() { Min = 1000, Price = 4.8 }, new() { Min = 2000, Price = 4.75 }];
+    private double dailyDemand = 20, leadTime = 4, dailyStdDev = 5, serviceLevelPct = 95;
+    private double nvMean = 100, nvStdDev = 20, underage = 4, overage = 1;
+
+    // Runs a calculation and turns invalid input into a message instead of a crash.
+    private static bool Try<T>(Func<T> calc, out T value, out string error)
+    {
+        try
+        {
+            value = calc();
+            error = "";
+            return true;
+        }
+        catch (ArgumentException ex)
+        {
+            value = default!;
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    private void AddBreak()
+    {
+        var last = breaks.OrderBy(b => b.Min).LastOrDefault();
+        breaks.Add(new BreakRow { Min = (last?.Min ?? 0) + 1000, Price = Math.Round((last?.Price ?? 10) * 0.97, 2) });
+    }
+
+    private List<ChartSeries> CostCurve(LotSizeResult lot)
+    {
+        double q0 = lot.Quantity;
+        var qs = Enumerable.Range(0, 60).Select(i => q0 * (0.25 + i * 0.05)).ToList(); // 0.25·Q* to 3.2·Q*
+        var costs = qs.Select(q => useProduction
+            ? (Ordering: demand / q * orderCost, Holding: q * (1 - demand / productionRate) / 2 * holdingCost)
+            : (Ordering: demand / q * orderCost, Holding: q / 2 * holdingCost)).ToList();
+
+        return
+        [
+            new("Total", qs.Select((q, i) => new ChartPoint(q, costs[i].Ordering + costs[i].Holding)).ToList()),
+            new("Ordering", qs.Select((q, i) => new ChartPoint(q, costs[i].Ordering)).ToList(), Dashed: true),
+            new("Holding", qs.Select((q, i) => new ChartPoint(q, costs[i].Holding)).ToList(), Dashed: true),
+        ];
+    }
+}
