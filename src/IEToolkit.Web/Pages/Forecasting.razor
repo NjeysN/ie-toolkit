@@ -19,7 +19,7 @@
         <li><strong>Weighted moving average:</strong> the same, but recent periods can count more.</li>
         <li><strong>Exponential smoothing:</strong> F(t+1) = F(t) + α(A(t) − F(t)). A higher α reacts faster but follows noise more.</li>
         <li><strong>Holt's method:</strong> smooths the level with α and the trend with β, so it can keep up with rising or falling demand.</li>
-        <li><strong>Linear trend:</strong> fits the least-squares straight line through all the data and extends it.</li>
+        <li><strong>Linear trend:</strong> fits a least-squares straight line through the periods so far and extends it one step.</li>
     </ul>
     <h3>Measuring accuracy</h3>
     <ul>
@@ -35,7 +35,8 @@
     <ul>
         <li>Exponential smoothing: the forecast for period 2 is the actual value of period 1.</li>
         <li>Holt's method: the starting level is period 1's value and the starting trend is period 2 − period 1.</li>
-        <li>Errors are only counted for periods that have a forecast, so methods may be scored on different numbers of periods.</li>
+        <li>Every forecast only uses data from before the period it predicts, including the linear trend. A line fitted to all the data would look more accurate than it really is.</li>
+        <li>The comparison table scores every method on the same periods: from the first period where all of them have a forecast.</li>
     </ul>
     <h3>Common mistakes</h3>
     <ul>
@@ -118,7 +119,11 @@
 {
     <section class="panel">
         <h2>Compare all methods</h2>
-        <p class="hint">Uses the settings above for each method. Lower MAD and MAPE are better. Methods start forecasting at different periods, so compare them with care.</p>
+        <p class="hint">
+            Every method is scored on the same periods (@comparison[0].ScoredFrom to @(comparison[0].Points.Count - 1)), using the
+            settings above. Each forecast only uses data from before the period it predicts, so this is a fair, out-of-sample comparison.
+            Lower MAD and MAPE are better.
+        </p>
         <div class="table-wrap">
             <table class="compare">
                 <thead><tr><th>Method</th><th>Next forecast</th><th>MAD</th><th>MAPE %</th><th>Bias</th><th>Periods scored</th></tr></thead>
@@ -185,10 +190,7 @@
                 Beta = beta
             };
             result = Forecaster.Forecast(data, method, options);
-            comparison = Enum.GetValues<ForecastMethod>()
-                .Select(m => { try { return Forecaster.Forecast(data, m, options); } catch (ArgumentException) { return null; } })
-                .OfType<ForecastResult>()
-                .ToList();
+            comparison = Forecaster.Compare(data, options).ToList();
             error = null;
         }
         catch (ArgumentException ex)
@@ -215,7 +217,7 @@
         ForecastMethod.WeightedMovingAverage => "Like a moving average, but recent periods can count more. The number of weights sets n.",
         ForecastMethod.ExponentialSmoothing => "New forecast = old forecast + α × (actual − old forecast). Higher α reacts faster to changes.",
         ForecastMethod.Holt => "Smooths both the level (α) and the trend (β), so it can follow rising or falling demand.",
-        ForecastMethod.LinearTrend => "Fits the least-squares straight line through all periods and extends it one period.",
+        ForecastMethod.LinearTrend => "Fits a least-squares straight line through the earlier periods and extends it one period. Each forecast only uses data from before it.",
         _ => ""
     };
 

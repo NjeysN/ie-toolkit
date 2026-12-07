@@ -10,7 +10,7 @@ public enum ForecastMethod
     ExponentialSmoothing,
     /// <summary>Holt's method: exponential smoothing with a trend (α, β).</summary>
     Holt,
-    /// <summary>Least-squares straight line through all periods.</summary>
+    /// <summary>Least-squares straight line through the periods before the one being forecast.</summary>
     LinearTrend
 }
 
@@ -33,11 +33,13 @@ public sealed record ForecastPoint(int Period, double? Actual, double? Forecast)
 /// <summary>Forecasts for every period plus the next one, with accuracy measures.</summary>
 public sealed class ForecastResult
 {
-    public ForecastResult(ForecastMethod method, IReadOnlyList<ForecastPoint> points)
+    /// <param name="scoreFromPeriod">Only periods from this one on count toward the accuracy measures.</param>
+    public ForecastResult(ForecastMethod method, IReadOnlyList<ForecastPoint> points, int scoreFromPeriod = 1)
     {
         Method = method;
         Points = points;
-        var errors = points.Where(p => p.Error is not null).ToList();
+        ScoredFrom = scoreFromPeriod;
+        var errors = points.Where(p => p.Error is not null && p.Period >= scoreFromPeriod).ToList();
         ErrorCount = errors.Count;
         if (ErrorCount == 0) return;
 
@@ -55,6 +57,12 @@ public sealed class ForecastResult
 
     /// <summary>Forecast for the first period after the data.</summary>
     public double NextForecast => Points[^1].Forecast ?? double.NaN;
+
+    /// <summary>First period counted in the accuracy measures.</summary>
+    public int ScoredFrom { get; }
+
+    /// <summary>First period that has both an actual value and a forecast, or null if none does.</summary>
+    public int? FirstForecastPeriod => Points.FirstOrDefault(p => p.Error is not null)?.Period;
 
     public int ErrorCount { get; }
     /// <summary>Mean error (actual − forecast). Positive means the method under-forecasts.</summary>
@@ -124,9 +132,13 @@ public static class Forecaster
             }
             case ForecastMethod.LinearTrend:
             {
-                var (intercept, slope) = LinearFit(actuals);
-                for (int t = 0; t <= n; t++)
+                // Each forecast only uses earlier periods, like the other methods. Fitting the line to all
+                // the data and then scoring it on the same data would make its errors look smaller than they are.
+                for (int t = 2; t <= n; t++)
+                {
+                    var (intercept, slope) = LinearFit(actuals.Take(t).ToList());
                     f[t] = intercept + slope * (t + 1);
+                }
                 break;
             }
             default:
@@ -137,6 +149,27 @@ public static class Forecaster
             .Select(t => new ForecastPoint(t + 1, t < n ? actuals[t] : null, f[t]))
             .ToList();
         return new ForecastResult(method, points);
+    }
+
+    /// <summary>
+    /// Runs every method on the same data and scores them all on the same periods: from the first period
+    /// where every method has a forecast. Methods whose settings don't fit the data are left out.
+    /// All forecasts are one step ahead and use only earlier periods, so the comparison is out-of-sample.
+    /// </summary>
+    public static IReadOnlyList<ForecastResult> Compare(IReadOnlyList<double> actuals, ForecastOptions? options = null)
+    {
+        var results = new List<ForecastResult>();
+        foreach (var m in Enum.GetValues<ForecastMethod>())
+        {
+            try { results.Add(Forecast(actuals, m, options)); }
+            catch (ArgumentException) { /* e.g. a moving average window longer than the data */ }
+        }
+        // A method with no forecast for any known period can't be scored, so it can't be compared.
+        results = results.Where(r => r.FirstForecastPeriod is not null).ToList();
+        if (results.Count == 0) return results;
+
+        int from = results.Max(r => r.FirstForecastPeriod!.Value);
+        return results.Select(r => new ForecastResult(r.Method, r.Points, from)).ToList();
     }
 
     /// <summary>Least-squares line y = a + b·t with t = 1, 2, ..., n.</summary>
@@ -151,7 +184,7 @@ public static class Forecaster
             sxy += dt * (y[i] - yMean);
             sxx += dt * dt;
         }
-        // sxx > 0 because Forecast requires at least 2 periods.
+        // sxx > 0 because every caller passes at least 2 periods.
         double slope = sxy / sxx;
         return (yMean - slope * tMean, slope);
     }

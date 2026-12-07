@@ -74,3 +74,46 @@ public class ForecasterTests
             Forecaster.Forecast(Linear, ForecastMethod.ExponentialSmoothing, new() { Alpha = 1.5 }));
     }
 }
+
+public class ForecastComparisonTests
+{
+    private static readonly double[] Data = [112, 118, 132, 129, 121, 135, 148, 148, 136, 119, 104, 118];
+
+    [Fact]
+    public void Linear_trend_only_uses_earlier_periods()
+    {
+        var r = Forecaster.Forecast([10, 12, 14, 16], ForecastMethod.LinearTrend);
+
+        Assert.True(r.Points[1].Forecast is null);          // can't fit a line through one period
+        Assert.Equal(14, r.Points[2].Forecast!.Value, 9);   // line through 10, 12
+        Assert.Equal(16, r.Points[3].Forecast!.Value, 9);   // line through 10, 12, 14
+        Assert.Equal(18, r.NextForecast, 9);
+    }
+
+    [Fact]
+    public void Linear_trend_forecast_never_sees_the_value_it_predicts()
+    {
+        // Changing period 6 must not change the forecast for period 6.
+        double[] a = [10, 14, 11, 15, 12, 99], b = [10, 14, 11, 15, 12, -50];
+        Assert.Equal(
+            Forecaster.Forecast(a, ForecastMethod.LinearTrend).Points[5].Forecast!.Value,
+            Forecaster.Forecast(b, ForecastMethod.LinearTrend).Points[5].Forecast!.Value, 12);
+    }
+
+    [Fact]
+    public void Compare_scores_every_method_on_the_same_periods()
+    {
+        var results = Forecaster.Compare(Data, new() { Periods = 4, Weights = [1, 2, 3] });
+
+        Assert.Equal(5, results.Count);
+        Assert.True(results.All(r => r.ScoredFrom == 5));                    // MA(4) starts at period 5, the latest
+        Assert.True(results.All(r => r.ErrorCount == Data.Length - 4));
+    }
+
+    [Fact]
+    public void Compare_leaves_out_methods_whose_settings_do_not_fit()
+    {
+        var results = Forecaster.Compare([10, 12, 14], new() { Periods = 5 });   // MA(5) needs more data
+        Assert.False(results.Any(r => r.Method == ForecastMethod.MovingAverage));
+    }
+}
