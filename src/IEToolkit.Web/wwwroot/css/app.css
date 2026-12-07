@@ -263,3 +263,16 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 td.pass { color: var(--accent); font-weight: 700; }
 td.fail { font-weight: 700; }
 .btn:disabled { opacity: .6; cursor: progress; }
+
+/* Learn panels */
+.learn { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px; }
+.learn summary { cursor: pointer; padding: 12px 18px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 10px; }
+.learn summary::-webkit-details-marker { display: none; }
+.learn summary::after { content: "+"; margin-left: auto; color: var(--muted); font-weight: 400; font-size: 1.2rem; }
+.learn[open] summary::after { content: "−"; }
+.learn-tag { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.learn-body { padding: 0 18px 16px; max-width: 820px; }
+.learn-body h3 { margin: 16px 0 6px; font-size: .95rem; }
+.learn-body p, .learn-body li { color: var(--muted); font-size: .92rem; }
+.learn-body strong { color: var(--text); font-weight: 600; }
+.learn-body ul { padding-left: 20px; margin: 4px 0; }

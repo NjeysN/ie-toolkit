@@ -7,6 +7,48 @@
 <h1>Forecasting</h1>
 <p class="lead">Forecast the next period from past demand and measure how accurate each method would have been.</p>
 
+<LearnPanel Title="What is demand forecasting?">
+    <h3>The idea</h3>
+    <p>
+        Past demand is used to predict the next period. Some methods follow the <strong>level</strong> (the typical value), and some also
+        follow the <strong>trend</strong> (the direction it's moving). None of the methods here handle seasonality.
+    </p>
+    <h3>The methods</h3>
+    <ul>
+        <li><strong>Moving average:</strong> the average of the last n periods. Smooth, but lags behind changes.</li>
+        <li><strong>Weighted moving average:</strong> the same, but recent periods can count more.</li>
+        <li><strong>Exponential smoothing:</strong> F(t+1) = F(t) + α(A(t) − F(t)). A higher α reacts faster but follows noise more.</li>
+        <li><strong>Holt's method:</strong> smooths the level with α and the trend with β, so it can keep up with rising or falling demand.</li>
+        <li><strong>Linear trend:</strong> fits the least-squares straight line through all the data and extends it.</li>
+    </ul>
+    <h3>Measuring accuracy</h3>
+    <ul>
+        <li><strong>Error:</strong> actual − forecast. Positive means the forecast was too low.</li>
+        <li><strong>MAD:</strong> mean absolute error, in demand units.</li>
+        <li><strong>MSE:</strong> mean squared error. Punishes big misses more than MAD.</li>
+        <li><strong>MAPE:</strong> mean absolute percentage error. Easy to compare across products, but undefined when demand is 0 (those periods are skipped).</li>
+        <li><strong>Bias:</strong> mean error. Near 0 means no systematic over- or under-forecasting.</li>
+        <li><strong>Tracking signal:</strong> sum of errors ÷ MAD. Outside about ±4, the method is consistently off and should be reviewed.</li>
+    </ul>
+    <h3>Conventions used here</h3>
+    <p>Textbooks start these methods in slightly different ways, so results can differ a little from your book:</p>
+    <ul>
+        <li>Exponential smoothing: the forecast for period 2 is the actual value of period 1.</li>
+        <li>Holt's method: the starting level is period 1's value and the starting trend is period 2 − period 1.</li>
+        <li>Errors are only counted for periods that have a forecast, so methods may be scored on different numbers of periods.</li>
+    </ul>
+    <h3>Common mistakes</h3>
+    <ul>
+        <li>Using a moving average or exponential smoothing on trending data: they always lag behind the trend.</li>
+        <li>Picking the method with the lowest error on past data without asking whether the pattern will continue.</li>
+    </ul>
+    <h3>Try this</h3>
+    <ul>
+        <li>Enter steadily rising data (10 12 14 16 18 20) and compare exponential smoothing with Holt's method.</li>
+        <li>Move α from 0.1 to 0.9 and watch the forecast line start following every jump.</li>
+    </ul>
+</LearnPanel>
+
 <div class="grid">
     <section class="panel">
         <h2>Data</h2>

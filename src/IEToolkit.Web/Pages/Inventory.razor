@@ -6,6 +6,47 @@
 <h1>Inventory</h1>
 <p class="lead">How much to order, when to reorder, and how much safety stock to keep.</p>
 
+<LearnPanel Title="What are inventory models?">
+    <h3>EOQ: how much to order</h3>
+    <p>
+        Ordering often means paying the order cost S many times. Ordering a lot means holding more stock and paying the holding cost H.
+        The economic order quantity balances the two: <strong>Q* = √(2DS ÷ H)</strong>. At Q*, the yearly ordering cost equals the yearly holding cost.
+        It assumes steady, known demand, instant delivery and no shortages.
+    </p>
+    <h3>EPQ: when you produce instead of buy</h3>
+    <p>
+        Stock builds up at rate p − D while producing, so it never reaches Q. The peak is Q(1 − D/p), and
+        <strong>Q* = √(2DS ÷ (H(1 − D/p)))</strong>.
+    </p>
+    <h3>Quantity discounts</h3>
+    <p>
+        With all-units discounts, a lower price applies to the whole order above a quantity. For each price: find the EOQ,
+        raise it to the price's minimum if it's below, and skip the price if a cheaper one would apply. Then compare total cost,
+        <strong>including the purchase cost</strong>, which EOQ alone ignores.
+    </p>
+    <h3>Reorder point and safety stock: when to order</h3>
+    <p>
+        During the lead time L, demand varies. <strong>ROP = d·L + z·σ·√L</strong>. The second part is the safety stock.
+        z comes from the service level, the chance of not running out during one lead time: 95% gives z ≈ 1.645.
+    </p>
+    <h3>Newsvendor: one chance to order</h3>
+    <p>
+        For seasonal or perishable goods, leftover units cost Co each and missing units cost Cu each. Order so that
+        the chance of meeting demand equals the <strong>critical ratio Cu ÷ (Cu + Co)</strong>.
+    </p>
+    <h3>Common mistakes</h3>
+    <ul>
+        <li>Mixing time units, such as daily demand with an annual holding cost. Convert everything to the same period.</li>
+        <li>Confusing the holding cost H (money per unit per year) with the holding rate i (a % of the price).</li>
+        <li>Thinking a 95% service level means 95% of demand is met. It's the chance of no stockout per cycle, which is a different measure.</li>
+    </ul>
+    <h3>Try this</h3>
+    <ul>
+        <li>Double the demand in EOQ. The order quantity only grows by √2 ≈ 1.41 times.</li>
+        <li>Look at the cost curve: it's flat near Q*, so ordering 10% more or less barely changes the cost.</li>
+    </ul>
+</LearnPanel>
+
 <div class="tabs" role="tablist">
     @foreach (var (key, label) in Tabs)
     {

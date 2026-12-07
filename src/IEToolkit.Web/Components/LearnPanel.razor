@@ -1,0 +1,11 @@
+<details class="learn">
+    <summary><span class="learn-tag">Learn</span> @Title</summary>
+    <div class="learn-body">
+        @ChildContent
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

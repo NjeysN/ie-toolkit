@@ -5,6 +5,47 @@
 <h1>Scheduling</h1>
 <p class="lead">Sequence jobs on a single machine or through a flow shop, then compare the rules side by side.</p>
 
+<LearnPanel Title="What is job sequencing?">
+    <h3>The problem</h3>
+    <p>
+        Several jobs wait for the same machine. All of them are available at time 0, and the machine does one job at a time.
+        The total work doesn't change, but the <strong>order</strong> decides how long jobs wait and which ones finish late.
+    </p>
+    <h3>Key terms</h3>
+    <ul>
+        <li><strong>Processing time (p):</strong> how long the job takes on the machine.</li>
+        <li><strong>Due date (d):</strong> when the job should be finished.</li>
+        <li><strong>Completion time (C):</strong> when it actually finishes. With all jobs released at 0, this is also its <strong>flow time</strong>.</li>
+        <li><strong>Lateness:</strong> C − d. Negative means early.</li>
+        <li><strong>Tardiness:</strong> max(0, C − d). Only lateness counts, earliness doesn't.</li>
+        <li><strong>Makespan:</strong> when the last job finishes.</li>
+    </ul>
+    <h3>Which rule for which goal</h3>
+    <table class="compare">
+        <thead><tr><th>Goal</th><th>Rule</th><th>Guarantee</th></tr></thead>
+        <tbody>
+            <tr><td>Lowest mean flow time (least waiting)</td><td>SPT</td><td>Optimal</td></tr>
+            <tr><td>Lowest maximum lateness</td><td>EDD</td><td>Optimal</td></tr>
+            <tr><td>Lowest weighted flow time</td><td>WSPT (smallest p ÷ weight first)</td><td>Optimal</td></tr>
+            <tr><td>Fewest late jobs</td><td>Moore–Hodgson</td><td>Optimal</td></tr>
+            <tr><td>Shortest makespan, 2-machine flow shop</td><td>Johnson's rule</td><td>Optimal</td></tr>
+            <tr><td>Shortest makespan, 3 or more machines</td><td>CDS</td><td>Heuristic: good, not guaranteed</td></tr>
+        </tbody>
+    </table>
+    <h3>Common mistakes</h3>
+    <ul>
+        <li>On a single machine, the makespan is the same for every order: it's always the sum of the processing times.</li>
+        <li>Mixing up lateness and tardiness. A job finishing 3 days early has lateness −3 but tardiness 0.</li>
+        <li>Using Johnson's rule for 3 machines. It's only proven for 2 machines with every job going M1 → M2.</li>
+    </ul>
+    <h3>Try this</h3>
+    <ul>
+        <li>Load the example and switch rules. In the comparison table, notice that no single rule wins every column.</li>
+        <li>Make one job very long. SPT pushes it to the end, while EDD may not.</li>
+        <li>Open the flow shop tab and compare Johnson's makespan with the input order.</li>
+    </ul>
+</LearnPanel>
+
 <div class="tabs" role="tablist">
     <button role="tab" class="@(flowShop ? "tab" : "tab active")" @onclick="() => flowShop = false">Single machine</button>
     <button role="tab" class="@(flowShop ? "tab active" : "tab")" @onclick="() => flowShop = true">Flow shop</button>

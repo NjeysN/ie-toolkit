@@ -6,6 +6,39 @@
 <h1>Line balancing</h1>
 <p class="lead">Assign assembly tasks to workstations without breaking precedence or exceeding the cycle time.</p>
 
+<LearnPanel Title="What is assembly line balancing?">
+    <h3>The problem</h3>
+    <p>
+        A product is built from tasks. Some tasks must wait for others (precedence). The line has to finish one unit every
+        <strong>cycle time</strong>, so each station's total work must fit within it. The goal is to use as few stations as possible.
+    </p>
+    <h3>Key formulas</h3>
+    <ul>
+        <li><strong>Cycle time:</strong> C = available time ÷ demand. For example, 420 minutes ÷ 42 units = 10 minutes per unit.</li>
+        <li><strong>Theoretical minimum stations:</strong> ⌈Σ task times ÷ C⌉, rounded up. No balance can use fewer.</li>
+        <li><strong>Efficiency:</strong> Σ task times ÷ (stations × C).</li>
+        <li><strong>Balance delay:</strong> 1 − efficiency, the share of time the line is idle.</li>
+        <li><strong>Smoothness index:</strong> √Σ(slowest station − station time)². Lower means more evenly loaded stations.</li>
+    </ul>
+    <h3>Why heuristics?</h3>
+    <p>
+        Finding the true minimum number of stations is very hard for large problems, so practice uses rules of thumb.
+        Each rule ranks the tasks, then fills one station at a time with the highest-ranked task that fits and whose predecessors are done.
+        Different rankings can give different results, which is why the tool compares all of them.
+    </p>
+    <h3>Common mistakes</h3>
+    <ul>
+        <li>A task longer than the cycle time can't fit anywhere. Split the task or run parallel stations.</li>
+        <li>Mixing units, such as available time in hours and task times in seconds.</li>
+        <li>Expecting the theoretical minimum to always be reachable. It's a lower bound, not a promise.</li>
+    </ul>
+    <h3>Try this</h3>
+    <ul>
+        <li>Switch to "From demand" and raise demand. The cycle time drops and more stations are needed.</li>
+        <li>Find a cycle time where the rules disagree on the number of stations.</li>
+    </ul>
+</LearnPanel>
+
 <div class="grid">
     <section class="panel">
         <h2>Tasks</h2>
