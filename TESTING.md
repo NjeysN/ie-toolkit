@@ -44,7 +44,24 @@ Hand-solved examples prove the code is right on a few cases. To show the optimal
 | CDS gives a valid sequence, never better than the true optimum | 40 | 720 |
 | Quantity discount answer is the cheapest of every order size from 1 to 6000 | 40 | 6000 |
 
-## 4. Rules that must always hold
+## 4. Independent reference implementations
+
+Hand-solved examples and the library could share a misunderstanding. So the main numerical methods are also checked against values computed by **numpy, scipy and statsmodels**, which share no code with this project ([`tools/reference/generate.py`](tools/reference/generate.py) creates [`reference-values.json`](tests/IEToolkit.Tests/Reference/reference-values.json)):
+
+| Method | Reference | Agreement |
+|---|---|---|
+| Inverse normal (z values), reorder point, newsvendor | `scipy.stats.norm.ppf` | within 1e-8 |
+| EOQ and EPQ | `scipy.optimize.minimize_scalar` on the cost function (not the formula) | same cost to 1e-9 |
+| Exponential smoothing | `statsmodels` `SimpleExpSmoothing` with the same starting value | within 1e-9, every period |
+| Holt's method | `statsmodels` `Holt` with the same starting level and trend | within 1e-9, every period |
+| Linear trend | `numpy.polyfit`, refitted each period | within 1e-9, every period |
+| Moving average, MAD, MSE, MAPE | `numpy` | within 1e-9 |
+
+## 5. Exact optimum for line balancing
+
+The line balancing rules are heuristics, so the library also has an exact solver (dynamic programming over the sets of tasks that can be done first). The exact solver is checked against a completely different method: trying **every valid task order** and filling stations greedily. Any optimal balance, listed station by station, is one of those orders, so the best of them is the true optimum. Both methods agree on 40 random problems. On 40 larger ones, the optimum is never worse than any rule and never below the theoretical minimum.
+
+## 6. Rules that must always hold
 
 Some checks don't need a known answer, because the result must obey a rule whatever the input:
 - **Line balancing:** on 40 random precedence graphs and every rule, each task is assigned exactly once, no station exceeds the cycle time, no task comes before its predecessors, and the station count is never below the theoretical minimum.
@@ -52,7 +69,7 @@ Some checks don't need a known answer, because the result must obey a rule whate
 - **EOQ:** no other order quantity is cheaper than Q\*.
 - **Holt's method:** on a perfectly straight trend, the forecast error is exactly zero.
 
-## 5. Bad input and boundaries
+## 7. Bad input and boundaries
 
 The library rejects input that has no sensible answer, with a clear message instead of a wrong number. Examples: negative times, a task longer than the cycle time, a precedence loop, a predecessor that doesn't exist, production slower than demand, α outside 0–1.
 
@@ -60,7 +77,7 @@ Boundaries are tested on both sides. A job finishing exactly on its due date is 
 
 Typed numbers are read strictly: `12.5` and `12,5` both work, so a column pasted from Turkish or English Excel is read correctly. Input that could mean two things, like `1,2,3` or `1.234,5`, is rejected instead of guessed.
 
-## 6. Testing the tests: mutation testing
+## 8. Testing the tests: mutation testing
 
 Passing tests only matter if they would fail when the code is wrong. [Stryker.NET](https://stryker-mutator.io/) checks this on every push: it plants hundreds of small bugs in the library, one at a time (for example `<` becomes `<=`, `+` becomes `−`, or a line is deleted), and runs the tests against each. A planted bug that makes a test fail is **caught**. The share caught is the **mutation score**.
 
@@ -77,13 +94,41 @@ Passing tests only matter if they would fail when the code is wrong. [Stryker.NE
 - **Ties:** when two CDS sub-problems give the same makespan, picking either one is equally correct.
 - **Built-in null checks:** removing a null check where LINQ already throws the same exception.
 
+## 9. The website itself
+
+The library tests don't cover the pages, so [bUnit](https://bunit.dev/) component tests render each page and use it the way a person would: choosing a rule, switching to the flow shop tab, adding a job, typing `12,5` into the forecasting data, changing the cycle time until a task no longer fits. Then they check the numbers on screen. The Verification page is also checked to show every known answer as passed.
+
+## 10. Fair comparisons
+
+Every forecast uses only data from before the period it predicts, including the linear trend, which is refitted each period. Fitting one line to all the data and scoring it on that same data would understate its error. The comparison table scores every method on the same periods.
+
+## References
+
+The optimality claims tested by brute force come from these papers:
+
+- Smith, W. E. (1956). Various optimizers for single-stage production. *Naval Research Logistics Quarterly*, 3, 59–66. (SPT and WSPT)
+- Jackson, J. R. (1955). *Scheduling a production line to minimize maximum tardiness.* Research Report 43, Management Science Research Project, UCLA. (EDD)
+- Moore, J. M. (1968). An n job, one machine sequencing algorithm for minimizing the number of late jobs. *Management Science*, 15(1), 102–109. (Moore–Hodgson)
+- Johnson, S. M. (1954). Optimal two- and three-stage production schedules with setup times included. *Naval Research Logistics Quarterly*, 1(1), 61–68.
+- Campbell, H. G., Dudek, R. A., & Smith, M. L. (1970). A heuristic algorithm for the n job, m machine sequencing problem. *Management Science*, 16(10), B630–B637. (CDS)
+- Helgeson, W. B., & Birnie, D. P. (1961). Assembly line balancing using the ranked positional weight technique. *Journal of Industrial Engineering*, 12(6), 394–398.
+- Harris, F. W. (1913). How many parts to make at once. *Factory, The Magazine of Management*, 10(2), 135–136. (EOQ)
+- Holt, C. C. (2004). Forecasting seasonals and trends by exponentially weighted moving averages. *International Journal of Forecasting*, 20(1), 5–10. (Reprint of the 1957 report.)
+
 ## Running the tests
 
 ```bash
 dotnet test
 ```
 
-About 115 tests (including every known answer as its own test case), in a few seconds. To run mutation testing locally:
+About 140 tests across the library and the website, in a few seconds. To regenerate the Python reference values:
+
+```bash
+pip install numpy scipy statsmodels
+python tools/reference/generate.py
+```
+
+To run mutation testing locally:
 
 ```bash
 dotnet tool install --global dotnet-stryker
