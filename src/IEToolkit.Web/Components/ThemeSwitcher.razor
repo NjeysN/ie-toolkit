@@ -1,0 +1,27 @@
+@inject IJSRuntime JS
+
+<div class="theme-switch" role="group" aria-label="Color theme">
+    @foreach (var (value, label) in Themes)
+    {
+        <button class="@(theme == value ? "active" : "")" aria-pressed="@(theme == value)" @onclick="() => Set(value)">@label</button>
+    }
+</div>
+
+@code {
+    private static readonly (string Value, string Label)[] Themes = [("light", "Light"), ("dim", "Dim"), ("dark", "Dark")];
+
+    private string theme = "dim";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        theme = await JS.InvokeAsync<string>("ieTheme.get") ?? "dim";
+        StateHasChanged();
+    }
+
+    private async Task Set(string value)
+    {
+        theme = value;
+        await JS.InvokeVoidAsync("ieTheme.set", value);
+    }
+}

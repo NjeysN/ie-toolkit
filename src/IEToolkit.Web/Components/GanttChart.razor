@@ -6,8 +6,8 @@
             <div class="gantt-track">
                 @foreach (var bar in Bars.Where(b => b.Row == row && b.End > b.Start))
                 {
-                    <div class="gantt-bar @(bar.Late ? "late" : "")"
-                         style="left:@Pct(bar.Start)%;width:@Pct(bar.End - bar.Start)%;background:@Color(bar.JobId)"
+                    <div class="gantt-bar @ColorClass(bar.JobId) @(bar.Late ? "late" : "")"
+                         style="left:@Pct(bar.Start)%;width:@Pct(bar.End - bar.Start)%"
                          title="@($"{bar.JobId}: {RuleInfo.Format(bar.Start)} – {RuleInfo.Format(bar.End)}{(bar.Late ? " (late)" : "")}")">
                         @bar.JobId
                     </div>
@@ -31,18 +31,19 @@
     /// <summary>Bars to draw. Each distinct <see cref="GanttBar.Row"/> becomes one line.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<GanttBar> Bars { get; set; } = [];
 
+    /// <summary>Fixed right edge of the time axis, e.g. the cycle time. Defaults to the latest end time.</summary>
+    [Parameter] public double? Scale { get; set; }
+
     private const int Ticks = 5;
 
-    private static readonly string[] Palette =
-        ["#cfe8dd", "#dcd9f7", "#fbe0c3", "#d6e6f8", "#f6d3df", "#e4eccd", "#f3e7b6", "#d9d7cf"];
-
-    private double Max => Bars.Count == 0 ? 1 : Math.Max(1e-9, Bars.Max(b => b.End));
+    private double Max => Scale ?? (Bars.Count == 0 ? 1 : Math.Max(1e-9, Bars.Max(b => b.End)));
 
     private string Pct(double v) => (v / Max * 100).ToString("0.###", CultureInfo.InvariantCulture);
 
-    private string Color(string jobId)
+    // Colors come from the theme (bar-c0 ... bar-c7 in app.css), so they work in light and dark.
+    private string ColorClass(string jobId)
     {
         var ids = Bars.Select(b => b.JobId).Distinct().ToList();
-        return Palette[Math.Max(0, ids.IndexOf(jobId)) % Palette.Length];
+        return $"bar-c{Math.Max(0, ids.IndexOf(jobId)) % 8}";
     }
 }
