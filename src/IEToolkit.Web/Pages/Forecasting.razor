@@ -1,0 +1,184 @@
+@page "/forecasting"
+@using IEToolkit.Core.Forecasting
+
+<PageTitle>Forecasting · IE Toolkit</PageTitle>
+
+<h1>Forecasting</h1>
+<p class="lead">Forecast the next period from past demand and measure how accurate each method would have been.</p>
+
+<div class="grid">
+    <section class="panel">
+        <h2>Data</h2>
+        <label class="field">
+            Demand per period, oldest first
+            <textarea rows="4" @bind="dataText" @bind:after="Recalculate" aria-label="Demand values"></textarea>
+        </label>
+        <p class="hint">Separate values with spaces, commas or new lines. You can paste a column from Excel.</p>
+
+        <label class="field">
+            Method
+            <select @bind="method" @bind:after="Recalculate">
+                @foreach (var m in Enum.GetValues<ForecastMethod>())
+                {
+                    <option value="@m">@Name(m)</option>
+                }
+            </select>
+        </label>
+
+        <div class="fields">
+            @switch (method)
+            {
+                case ForecastMethod.MovingAverage:
+                    <label class="field">Periods (n) <input type="number" min="1" step="1" @bind="periods" @bind:after="Recalculate" /></label>
+                    break;
+                case ForecastMethod.WeightedMovingAverage:
+                    <label class="field">Weights, oldest first <input @bind="weightsText" @bind:after="Recalculate" /></label>
+                    break;
+                case ForecastMethod.ExponentialSmoothing:
+                    <label class="field">α (0–1) <input type="number" min="0" max="1" step="0.05" @bind="alpha" @bind:after="Recalculate" /></label>
+                    break;
+                case ForecastMethod.Holt:
+                    <label class="field">α, level (0–1) <input type="number" min="0" max="1" step="0.05" @bind="alpha" @bind:after="Recalculate" /></label>
+                    <label class="field">β, trend (0–1) <input type="number" min="0" max="1" step="0.05" @bind="beta" @bind:after="Recalculate" /></label>
+                    break;
+            }
+        </div>
+        <p class="hint">@Explain(method)</p>
+    </section>
+
+    <section class="panel">
+        @if (error is not null)
+        {
+            <p class="error">@error</p>
+        }
+        else if (result is not null)
+        {
+            <h2>Result</h2>
+            <div class="metrics">
+                <Metric Label="@($"Forecast for period {result.Points[^1].Period}")" Value="@result.NextForecast" />
+                <Metric Label="MAD" Value="@result.Mad" />
+                <Metric Label="MSE" Value="@result.Mse" />
+                <Metric Label="MAPE %" Value="@result.Mape" />
+                <Metric Label="Bias" Value="@result.Bias" />
+                <Metric Label="Tracking signal" Value="@result.TrackingSignal" />
+            </div>
+            <LineChart Series="@Lines(result)" XLabel="Period" YFromZero="false" AriaLabel="Actual demand and forecast by period" />
+            @if (Math.Abs(result.TrackingSignal) > 4)
+            {
+                <p class="warning">The tracking signal is outside ±4: this method keeps erring in one direction. Try another method or a trend method.</p>
+            }
+        }
+    </section>
+</div>
+
+@if (error is null && comparison.Count > 0)
+{
+    <section class="panel">
+        <h2>Compare all methods</h2>
+        <p class="hint">Uses the settings above for each method. Lower MAD and MAPE are better. Methods start forecasting at different periods, so compare them with care.</p>
+        <div class="table-wrap">
+            <table class="compare">
+                <thead><tr><th>Method</th><th>Next forecast</th><th>MAD</th><th>MAPE %</th><th>Bias</th><th>Periods scored</th></tr></thead>
+                <tbody>
+                    @foreach (var c in comparison)
+                    {
+                        <tr class="@(c.Method == method ? "selected" : "")">
+                            <td>@Name(c.Method)</td>
+                            <td>@RuleInfo.Format(c.NextForecast)</td>
+                            <td class="@(Math.Abs(c.Mad - comparison.Min(x => x.Mad)) < 1e-9 ? "best" : "")">@RuleInfo.Format(c.Mad)</td>
+                            <td>@RuleInfo.Format(c.Mape)</td>
+                            <td>@RuleInfo.Format(c.Bias)</td>
+                            <td>@c.ErrorCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Period by period</h2>
+        <div class="table-wrap">
+            <table class="compare">
+                <thead><tr><th>Period</th><th>Actual</th><th>Forecast</th><th>Error</th></tr></thead>
+                <tbody>
+                    @foreach (var p in result!.Points)
+                    {
+                        <tr>
+                            <td>@p.Period</td>
+                            <td>@(p.Actual is { } a ? RuleInfo.Format(a) : "—")</td>
+                            <td>@(p.Forecast is { } f ? RuleInfo.Format(f) : "—")</td>
+                            <td>@(p.Error is { } e ? RuleInfo.Format(e) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private string dataText = "112 118 132 129 121 135 148 148 136 119 104 118 115 126 141 135";
+    private ForecastMethod method = ForecastMethod.ExponentialSmoothing;
+    private int periods = 3;
+    private string weightsText = "1, 2, 3";
+    private double alpha = 0.3, beta = 0.2;
+    private ForecastResult? result;
+    private List<ForecastResult> comparison = [];
+    private string? error;
+
+    protected override void OnInitialized() => Recalculate();
+
+    private void Recalculate()
+    {
+        try
+        {
+            var data = InputParsing.Numbers(dataText);
+            var options = new ForecastOptions
+            {
+                Periods = periods,
+                Weights = InputParsing.Numbers(weightsText),
+                Alpha = alpha,
+                Beta = beta
+            };
+            result = Forecaster.Forecast(data, method, options);
+            comparison = Enum.GetValues<ForecastMethod>()
+                .Select(m => { try { return Forecaster.Forecast(data, m, options); } catch (ArgumentException) { return null; } })
+                .OfType<ForecastResult>()
+                .ToList();
+            error = null;
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+            result = null;
+            comparison = [];
+        }
+    }
+
+    private static string Name(ForecastMethod m) => m switch
+    {
+        ForecastMethod.MovingAverage => "Moving average",
+        ForecastMethod.WeightedMovingAverage => "Weighted moving average",
+        ForecastMethod.ExponentialSmoothing => "Exponential smoothing",
+        ForecastMethod.Holt => "Holt's method (trend)",
+        ForecastMethod.LinearTrend => "Linear trend (regression)",
+        _ => m.ToString()
+    };
+
+    private static string Explain(ForecastMethod m) => m switch
+    {
+        ForecastMethod.MovingAverage => "Averages the last n periods. Larger n is smoother but slower to react.",
+        ForecastMethod.WeightedMovingAverage => "Like a moving average, but recent periods can count more. The number of weights sets n.",
+        ForecastMethod.ExponentialSmoothing => "New forecast = old forecast + α × (actual − old forecast). Higher α reacts faster to changes.",
+        ForecastMethod.Holt => "Smooths both the level (α) and the trend (β), so it can follow rising or falling demand.",
+        ForecastMethod.LinearTrend => "Fits the least-squares straight line through all periods and extends it one period.",
+        _ => ""
+    };
+
+    private static List<ChartSeries> Lines(ForecastResult r) =>
+    [
+        new("Actual", r.Points.Select(p => new ChartPoint(p.Period, p.Actual)).ToList(), ShowDots: true),
+        new("Forecast", r.Points.Select(p => new ChartPoint(p.Period, p.Forecast)).ToList(), Dashed: true),
+    ];
+}
