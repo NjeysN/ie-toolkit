@@ -1,5 +1,6 @@
 @page "/forecasting"
 @using IEToolkit.Core.Forecasting
+@using IEToolkit.Core.Text
 
 <PageTitle>Forecasting · IE Toolkit</PageTitle>
 
@@ -13,7 +14,7 @@
             Demand per period, oldest first
             <textarea rows="4" @bind="dataText" @bind:after="Recalculate" aria-label="Demand values"></textarea>
         </label>
-        <p class="hint">Separate values with spaces, commas or new lines. You can paste a column from Excel.</p>
+        <p class="hint">Separate values with spaces, new lines or semicolons. Decimals can be 12.5 or 12,5, so you can paste a column straight from Excel.</p>
 
         <label class="field">
             Method
@@ -133,11 +134,11 @@
     {
         try
         {
-            var data = InputParsing.Numbers(dataText);
+            var data = NumberList.Parse(dataText);
             var options = new ForecastOptions
             {
                 Periods = periods,
-                Weights = InputParsing.Numbers(weightsText),
+                Weights = NumberList.Parse(weightsText),
                 Alpha = alpha,
                 Beta = beta
             };
