@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>IEToolkit.Api</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Description>HTTP API over IEToolkit.Core, used by the IE Toolkit Assistant so all calculations come from the tested library.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IEToolkit.Core\IEToolkit.Core.csproj" />
+  </ItemGroup>
+
+</Project>

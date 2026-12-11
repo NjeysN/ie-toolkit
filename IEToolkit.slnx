@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/IEToolkit.Api/IEToolkit.Api.csproj" />
     <Project Path="src/IEToolkit.Core/IEToolkit.Core.csproj" />
     <Project Path="src/IEToolkit.Verification/IEToolkit.Verification.csproj" />
     <Project Path="src/IEToolkit.Web/IEToolkit.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/IEToolkit.Api.Tests/IEToolkit.Api.Tests.csproj" />
     <Project Path="tests/IEToolkit.Tests/IEToolkit.Tests.csproj" />
     <Project Path="tests/IEToolkit.Web.Tests/IEToolkit.Web.Tests.csproj" />
   </Folder>
